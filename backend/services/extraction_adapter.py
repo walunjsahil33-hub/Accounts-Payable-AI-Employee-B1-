@@ -22,16 +22,25 @@ def _ground_truth_stub(file_name: str) -> dict:
 
 def extract_for_invoice(row) -> dict:
     try:
-        from extraction.reader import extract_invoice  # TODO: confirm Person B's module path
+        from extraction.reader import extract_invoice
     except ImportError:
         extract_invoice = None
 
     if extract_invoice is not None:
         try:
-            result = extract_invoice(row["stored_path"])
+            result = extract_invoice(
+                row["stored_path"],
+                invoice_id=row["invoice_id"],
+                file_name=row["file_name"],
+            )
         except Exception as exc:
             raise ExtractionUnavailable(f"Extractor failed: {type(exc).__name__}") from exc
+
         payload = result.model_dump() if hasattr(result, "model_dump") else dict(result)
+
+        warnings = payload.get("extraction_warnings") or []
+        if warnings and str(warnings[0]).startswith("Extraction failed:"):
+            raise ExtractionUnavailable("Extractor reported a failure.")
     elif os.getenv("USE_GROUND_TRUTH_STUB") == "1":
         payload = _ground_truth_stub(row["file_name"])
     else:
@@ -40,11 +49,12 @@ def extract_for_invoice(row) -> dict:
     payload["invoice_id"] = row["invoice_id"]
     payload["file_name"] = row["file_name"]
     for key, default in (
-        ("line_items", []), ("field_confidence", {}), ("grounding", {}),
-        ("evidence", {}), ("extraction_warnings", []),
+        ("line_items", []),
+        ("field_confidence", {}),
+        ("grounding", {}),
+        ("evidence", {}),
+        ("extraction_warnings", []),
     ):
         if payload.get(key) is None:
             payload[key] = default
     return payload
-
-    
