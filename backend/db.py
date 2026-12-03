@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS decisions (
 
 CREATE TABLE IF NOT EXISTS reviews (
     review_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    invoice_id TEXT NOT NULL UNIQUE,
+    invoice_id TEXT NOT NULL,
     reviewer TEXT NOT NULL,
 
     outcome TEXT NOT NULL
