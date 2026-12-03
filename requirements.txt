@@ -5,3 +5,12 @@ pillow>=10.4.0
 pymupdf>=1.24.0
 pandas>=2.2.0
 pytest>=8.3.0
+
+# person c : backend 
+
+fastapi
+uvicorn
+python-multipart
+pydantic
+httpx
+rapidfuzz
