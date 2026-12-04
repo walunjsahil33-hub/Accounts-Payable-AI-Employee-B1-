@@ -1,0 +1,244 @@
+# Handoff: Person C → Backend Integration Team
+
+- **Sending Role:** Person C (Rules & Backend)
+- **Receiving Role:** Backend Integration / Person D
+- **Status:** Core backend foundation implemented; targeted testing partially completed. Edge-case fixes, full evaluation, and integration testing are pending.
+
+---
+
+## 1. Read First
+
+1. [AGENTS.md](../AGENTS.md)
+2. [backend/AGENTS.md](../backend/AGENTS.md)
+3. [docs/DATA_CONTRACTS.md](../docs/DATA_CONTRACTS.md) (especially the rule definitions, decision logic, and API contracts)
+4. [baton-pass/SHARED_HANDOFF.md](SHARED_HANDOFF.md)
+5. Person A's data handoff for the dataset structure and ground-truth expectations.
+
+---
+
+## 2. Relevant Existing Files (Implemented)
+
+| Artifact | Path | Description |
+|---|---|---|
+| Database Schema | `backend/db.py` | Creates the SQLite tables, relationships, and database connection utilities |
+| Data Loader | `backend/load_data.py` | Loads vendor, PO, PO line-item, and receipt reference data |
+| FastAPI Application | `backend/main.py` | Application setup, health check, and PDF invoice upload endpoint |
+| Pydantic Models | `backend/models.py` | Extraction payload, rule result, decision response, and review request models |
+| Validation Rules | `backend/rules.py` | Implements all 10 validation rules |
+| Decision Engine | `backend/decision.py` | Applies decision precedence: REJECT > FLAG > AUTO_APPROVE |
+| Audit Logging | `backend/audit.py` | Records invoice-processing events in the audit log |
+| Processing Service | `backend/services/processor.py` | Processes extraction payloads, executes rules, stores decisions, and updates invoice status |
+| Database Check | `backend/check_db.py` | Verifies database tables, relationships, and loaded records |
+| Data Check | `backend/check_data.py` | Checks loaded reference data |
+
+**Database:** `data/ap_employee.db`
+
+**Reference data currently loaded and verified:**
+- 10 vendors
+- 40 purchase orders
+- 45 purchase order line items
+- 45 receipts
+
+---
+
+## 3. Implemented Backend Functionality
+
+- SQLite database schema created with the required tables:
+  - `vendors`
+  - `purchase_orders`
+  - `purchase_order_lines`
+  - `receipts`
+  - `invoices`
+  - `decisions`
+  - `reviews`
+  - `audit_log`
+- Reference CSV data successfully loaded into the database.
+- FastAPI health check and PDF upload functionality implemented.
+- All 10 validation rules implemented:
+  - `LOW_CONFIDENCE`
+  - `VENDOR_UNKNOWN`
+  - `GSTIN_FORMAT`
+  - `DUPLICATE_EXACT`
+  - `DUPLICATE_POSSIBLE`
+  - `PO_MISSING`
+  - `PRICE_MISMATCH`
+  - `QTY_OVER_RECEIVED`
+  - `MATHS_ERROR`
+  - `BANK_CHANGED`
+- Decision engine implemented with the agreed decision precedence.
+- Invoice processing service implemented.
+- Audit logging integrated into invoice processing.
+- Processor/database schema mismatch identified and fixed.
+
+**Verification already performed:**
+- `python -m compileall -q backend` completed successfully.
+- Backend module imports passed.
+- Decision precedence checks passed.
+- Processor schema fix passed testing against a temporary database.
+- Database reference-data counts and foreign-key relationships verified.
+
+---
+
+## 4. Pending Items & Warnings
+
+### A. Edge-Case Rule Mismatches
+
+Targeted evaluation of invoices `0028`–`0040` produced **10 passing cases and 3 failing cases**.
+
+**Invoice 0033 and 0034 – Unknown Vendor / PO Handling**
+
+- Expected: `VENDOR_UNKNOWN`
+- Actual: `VENDOR_UNKNOWN`, `PO_MISSING`, `PRICE_MISMATCH`
+- The contracts do not explicitly specify suppressing `PO_MISSING` when the vendor is unknown.
+- Ground truth expects only `VENDOR_UNKNOWN`.
+- Review the contract and ground-truth expectation before introducing an exception.
+- `PRICE_MISMATCH` should not compare prices when a valid vendor/PO association cannot be established.
+
+**Invoice 0035 – Missing PO Number**
+
+- Expected: `PO_MISSING`
+- Actual: `PO_MISSING`, `LOW_CONFIDENCE`
+- The PO number is intentionally absent.
+- `po_number` is optional in the extraction payload contract.
+- Review whether a missing PO number should be excluded from `LOW_CONFIDENCE` while retaining checks for other missing decision-critical fields.
+
+**Important:** These are identified mismatches, not completed fixes. Do not change the rules or data contracts without reviewing the relevant requirements.
+
+### B. Full Backend Evaluation
+
+- Re-run invoices `0028`–`0040` after resolving the edge cases.
+- Run the complete 40-invoice evaluation against `data/ground_truth.json`.
+- Verify expected decisions and rule codes for all 40 invoices.
+- Investigate any remaining discrepancies.
+
+### C. API & Integration Testing
+
+- Verify the complete workflow:
+  `PDF Upload → Extraction Payload → Invoice Processing → Rule Evaluation → Decision`
+- Test the remaining API contracts:
+  - `POST /invoices/{invoice_id}/process`
+  - `GET /invoices`
+  - `GET /invoices/{invoice_id}`
+  - `POST /invoices/{invoice_id}/review`
+  - `GET /stats`
+  - `GET /audit/{invoice_id}`
+  - `POST /invoices/{invoice_id}/send-email`
+- Confirm that request/response formats match `docs/DATA_CONTRACTS.md`.
+- Coordinate with Person B to verify compatibility with the extraction payload.
+- Coordinate with Person D for end-to-end integration.
+
+---
+
+## 5. Last-Day Tasks – Person C + Person D
+
+- **Performance optimization:** Target processing 40 invoices in approximately 1–2 minutes.
+- **Database initialization:** Ensure database schema creation and reference-data seeding happen during application startup when required.
+- **Deployment:** Deploy the backend to Render.
+- **Deployment verification:** Test health check, upload, processing, and other required endpoints against the deployed backend.
+- **Final integration:** Verify the complete extraction-to-decision workflow.
+
+---
+
+## 6. Concrete Next Tasks for the Receiving Team
+
+1. Review `backend/AGENTS.md`, `docs/DATA_CONTRACTS.md`, and the current backend implementation before making changes.
+2. Resolve the three identified edge-case mismatches involving invoices `0033`, `0034`, and `0035`, coordinating contract changes where necessary.
+3. Run the complete 40-invoice evaluation and record the pass/fail results.
+4. Coordinate with Person B to test the actual extraction payload against `process_invoice()`.
+5. Coordinate with Person D to verify the API integration and deployment readiness.
+
+---
+
+## 7. Important Implementation Boundaries
+
+- Do not modify `data/invoices/`, `data/truth/`, or `data/ground_truth.json` to make tests pass.
+- Do not change extraction payload field names or types without coordinating with Person B.
+- Do not silently change rule definitions or decision precedence.
+- Financial calculations must use `Decimal`, not floating-point arithmetic.
+- AI is responsible for extraction; deterministic Python rules are responsible for validation and automated decisions; humans are responsible for review and approval.
+- Do not treat the backend as fully integration-tested until the complete 40-invoice evaluation and API workflow have passed.
+
+**Current branch:** `c-backend` (user's fork)
+
+**PR target:** `c-backend` branch in the original team repository, not `main`.
+
+Responsibility	File	Actual status
+SQLite database     	                 backend/db.py	                              Implemented and tested
+Database models and initialization	    backend/db.py, backend/models.py	             Implemented
+Loading synthetic data	                  backend/load_data.py	                                      Implemented and tested
+Invoice processing orchestration          	backend/services/processor.py	               Implemented; targeted testing passed after a fix
+Vendor validation                   	backend/rules.py	                                                    Implemented
+GSTIN validation	                 backend/rules.py	                                                             Implemented
+Duplicate detection	                     backend/rules.py                                                      	Implemented
+Purchase order matching	                     backend/rules.py	                                        Implemented; edge cases need correction
+Quantity validation                     	backend/rules.py	                                         Implemented; further testing needed
+Mathematical validation                	backend/rules.py                                          	Implemented; further testing needed
+Bank detail checks                   	backend/rules.py	                                              Implemented; further testing needed
+Final financial decisions                   	backend/decision.py	                                   Implemented; precedence tested
+Approval routing               	backend/services/processor.py                           	Implementation present; needs verification
+Payment scheduling	                backend/services/processor.py	                             Implementation present; needs verification
+Audit logging	                    backend/audit.py	                                                 Implemented
+FastAPI endpoints                   	backend/main.py                                      	Partially implemented
+
+
+
+UPDATION :
+Status: All endpoints on the contract are implemented and tested against a temp DB. /docs (Swagger) is available automatically when the server runs. Pending on my side: startup seeding and the Render deploy, so use a locally running server for now.
+
+1. Basics
+
+Base URL: http://127.0.0.1:8000. Use /docs to try every endpoint.
+Use the API only; never open the SQLite file.
+Money values are decimal strings. Parse them as Decimal, not float.
+Invoice IDs from upload are random (INV- plus 12 hex characters), not INV-DEMO-0001. Always use the invoice_id returned by the upload call.
+
+2. Error format (every error)
+
+json
+{"detail": "Safe message to show", "code": "MACHINE_CODE"}
+Status	Codes
+400	EMPTY_FILE
+404	INVOICE_NOT_FOUND
+409	INVALID_STATE, ALREADY_PROCESSING
+413	FILE_TOO_LARGE
+415	UNSUPPORTED_MEDIA_TYPE, INVALID_PDF
+422	VALIDATION_ERROR
+500	UPLOAD_FAILED, PROCESSING_FAILED, INTERNAL_ERROR
+503	EXTRACTION_FAILED, DATABASE_UNAVAILABLE
+
+Branch on code, and show detail to the user.
+
+3. Endpoints
+
+GET /health: {status, database, vendors_loaded}
+POST /invoices/upload: multipart field file (PDF only). Returns 201 with {invoice_id, file_name, status: "UPLOADED", message}.
+POST /invoices/{id}/process: no body. Returns {invoice_id, decision, status, reasons, rule_results, required_approver, payment_schedule}.
+It is repeat-safe: calling it again returns the existing result and creates nothing new.
+It currently returns 503 EXTRACTION_FAILED until Person B's module is connected. Please handle this in the UI. The invoice then shows PROCESSING_FAILED and can be retried.
+It runs synchronously, so use a long timeout and a spinner.
+GET /invoices: query page (default 1), page_size (1 to 100, default 20), status and decision (exact values only). Returns {items, page, page_size, total_items, total_pages}, not a bare array. A bad filter value returns 422.
+GET /invoices/{id}: {invoice_id, file_name, status, extraction, decision, review}. Any of extraction, decision and review can be null. review is the latest review.
+POST /invoices/{id}/review: body {reviewer, outcome, comment?}.
+outcome is APPROVE, REJECT or REQUEST_CORRECTION.
+It returns 201 with {review_id, invoice_id, reviewer, outcome, comment, reviewed_at, status}.
+Only NEEDS_REVIEW invoices can be reviewed (otherwise 409).
+APPROVE sets the status to PROCESSED, REJECT sets it to REJECTED, and REQUEST_CORRECTION keeps it as NEEDS_REVIEW (so it can be reviewed again).
+GET /stats: {total_invoices, by_decision, by_status, total_invoice_value, flagged_invoice_value, money_protected}.
+GET /audit/{id}: {invoice_id, events: [{audit_id, event_type, actor, details, created_at}]}, in chronological order.
+POST /invoices/{id}/send-email: body {email_type}, one of APPROVAL_NOTIFICATION, CORRECTION_REQUEST, PAYMENT_SCHEDULED.
+It is a simulation only. Label it "Simulated" in the UI, because no real email is sent.
+A 409 means the email type isn't valid for the invoice's current state.
+
+4. Enums
+
+Decision: AUTO_APPROVE, FLAG, REJECT.
+Status: UPLOADED, PROCESSING, PROCESSED, NEEDS_REVIEW, REJECTED, PAID_SCHEDULED, PROCESSING_FAILED.
+Approver: AP_EXECUTIVE, FINANCE_MANAGER, FINANCE_HEAD. It is null for rejected invoices.
+
+5. Display rules
+
+payment_schedule is null for rejected invoices. statutory_deadline is always null for now, because the MSME rule isn't approved. Show warnings as they come.
+by_decision is the automated decision and never changes after a human review. Show the human outcome from review separately.
+money_protected is null on purpose. Don't show it as savings. flagged_invoice_value is the total value of flagged and rejected invoices, so label it exactly that.
+Don't show local file paths or full bank numbers. The API never returns them.
+

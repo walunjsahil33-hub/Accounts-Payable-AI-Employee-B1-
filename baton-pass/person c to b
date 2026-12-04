@@ -1,0 +1,417 @@
+# Handoff: Person C → Person B (AI & Extraction)
+
+- **Sending Role:** Person C (Rules & Backend)
+- **Receiving Role:** Person B (AI & Reading — `extraction/`)
+- **Status:** Backend foundation and processing modules implemented. Ready for extraction-layer development and interface coordination.
+
+---
+
+## 1. Read First
+
+1. [AGENTS.md](../AGENTS.md)
+2. [extraction/AGENTS.md](../extraction/AGENTS.md)
+3. [docs/DATA_CONTRACTS.md](../docs/DATA_CONTRACTS.md) — especially §3 (Extraction Payload), §5 (Validation Rules), and API contracts.
+4. [baton-pass/SHARED_HANDOFF.md](SHARED_HANDOFF.md)
+5. Person A's data handoff for invoice dataset and ground-truth details.
+
+---
+
+## 2. Relevant Existing Backend Files
+
+| Artifact | Path | Description |
+|---|---|---|
+| Database Schema | `backend/db.py` | SQLite schema, database connection and initialization |
+| Pydantic Models | `backend/models.py` | Contains `ExtractionPayload`, `InvoiceLineItem`, `RuleResult`, `DecisionResponse`, and `ReviewRequest` |
+| Validation Rules | `backend/rules.py` | Implements deterministic invoice validation rules |
+| Decision Engine | `backend/decision.py` | Determines AUTO_APPROVE, FLAG, or REJECT |
+| Processing Service | `backend/services/processor.py` | Accepts structured extraction data and runs the backend processing pipeline |
+| Audit Logging | `backend/audit.py` | Records invoice-processing events |
+| FastAPI Application | `backend/main.py` | Application setup and invoice upload functionality |
+| Data Loader | `backend/load_data.py` | Loads reference data into SQLite |
+
+**Database:** `data/ap_employee.db`
+
+Person C owns the backend rules, database, processing and financial decisions. Person B should work primarily inside `extraction/` and coordinate changes to shared interfaces rather than modifying backend business logic.
+
+---
+
+## 3. Canonical Extraction JSON Schema — Person C's Backend
+
+<badge color="success">Use this schema for integration</badge>
+
+The existing `backend/models.py` defines the following extraction payload structure.
+
+Person B's `extract_invoice(path)` must return data compatible with this structure.
+
+### 3.1 Top-level JSON structure
+
+```json
+{
+  "invoice_id": "INV-0001",
+  "file_name": "invoice_0001.pdf",
+  "vendor_name": "Sharma Steel Traders",
+  "vendor_gstin": "27ABCDE1234F1Z5",
+  "invoice_number": "SST/2026/118",
+  "invoice_date": "2026-11-10",
+  "due_date": "2026-12-10",
+  "po_number": "PO-1042",
+  "line_items": [
+    {
+      "description": "MS Rod 12mm",
+      "quantity": "100",
+      "unit_price": "100.00",
+      "tax_rate": "18.00",
+      "line_total": "10000.00"
+    }
+  ],
+  "subtotal": "10000.00",
+  "tax_amount": "1800.00",
+  "total": "11800.00",
+  "bank_account_last4": "4321",
+  "currency": "INR",
+  "field_confidence": {
+    "invoice_number": 1.0,
+    "vendor_gstin": 1.0,
+    "po_number": 1.0,
+    "total": 1.0
+  },
+  "grounding": {
+    "invoice_number": true,
+    "vendor_gstin": true,
+    "po_number": true,
+    "total": true
+  },
+  "evidence": {
+    "invoice_number": "Invoice No: SST/2026/118",
+    "vendor_gstin": "GSTIN: 27ABCDE1234F1Z5",
+    "po_number": "PO Number: PO-1042",
+    "total": "Grand Total: 11800.00"
+  },
+  "extraction_warnings": []
+}
+```
+
+This is an illustrative valid-looking example. Use the actual Pydantic definitions in `backend/models.py` as the final authority for required fields and accepted types.
+
+### 3.2 Field definitions
+
+| Field | Expected representation |
+|---|---|
+| `invoice_id` | String |
+| `file_name` | String |
+| `vendor_name` | String or null |
+| `vendor_gstin` | String or null |
+| `invoice_number` | String or null |
+| `invoice_date` | Date string (`YYYY-MM-DD`) or null |
+| `due_date` | Date string (`YYYY-MM-DD`) or null |
+| `po_number` | String or null |
+| `line_items` | Array of line-item objects |
+| `subtotal` | Two-decimal string or null |
+| `tax_amount` | Two-decimal string or null |
+| `total` | Two-decimal string or null |
+| `bank_account_last4` | String or null |
+| `currency` | String, normally `INR` |
+| `field_confidence` | Object containing confidence scores |
+| `grounding` | Boolean map indicating source support |
+| `evidence` | Object containing supporting source snippets |
+| `extraction_warnings` | Array of warning strings |
+
+### 3.3 Line-item structure
+
+Each item must follow the backend's `InvoiceLineItem` model:
+
+```json
+{
+  "description": "MS Rod 12mm",
+  "quantity": "100",
+  "unit_price": "100.00",
+  "tax_rate": "18.00",
+  "line_total": "10000.00"
+}
+```
+
+The line-item fields are:
+
+- `description`
+- `quantity`
+- `unit_price`
+- `tax_rate`
+- `line_total`
+
+Do not substitute `amount` for `line_total`.
+
+### 3.4 Formatting rules
+
+- Monetary fields must be two-decimal strings without commas, currency symbols, or formatting separators.
+- Dates must use `YYYY-MM-DD`.
+- Currency should be `INR` for the supplied dataset.
+- Missing values must be `null`.
+- Do not fabricate missing values.
+- Do not calculate missing totals or line amounts.
+- Preserve the literal values printed on the invoice, including incorrect values.
+
+### 3.5 Confidence, grounding and evidence
+
+`field_confidence` must contain scores from `0.0` to `1.0` for:
+
+- `invoice_number`
+- `vendor_gstin`
+- `po_number`
+- `total`
+
+`grounding` must indicate whether the extracted key fields are supported by the source invoice.
+
+`evidence` must provide source snippets or page references supporting the extracted values.
+
+`extraction_warnings` must record relevant extraction issues, such as:
+
+```json
+[
+  "PO number is not printed on the invoice."
+]
+```
+
+**Important:** Do not assign confidence `1.0` merely because a value exists in the LLM response. Verify it against the original invoice text.
+
+---
+
+## 4. Schema Conflict to Resolve Before Integration
+
+Person B's `extraction/AGENTS.md` contains an example schema that differs from Person C's existing backend contract.
+
+| Field | Person B AGENTS.md example | Person C backend contract |
+|---|---|---|
+| Confidence | `confidence` | `field_confidence` |
+| Line-item amount | `amount` | `line_total` |
+| Monetary values | Numeric values | Two-decimal strings |
+| Grounding | Not included in example | `grounding` |
+| Evidence | Not included in example | `evidence` |
+| Warnings | Not included in example | `extraction_warnings` |
+| Currency | Not shown | `currency` |
+
+**Integration decision:**
+
+Use the canonical structure in Section 3, based on `backend/models.py` and `docs/DATA_CONTRACTS.md` §3.
+
+Do not independently rename fields or change types. If Person B believes a change is necessary, coordinate with Person C and agree on the updated contract before modifying either implementation.
+
+---
+
+## 5. Person B's Ownership
+
+### A. PDF Reading and OCR
+- Implement `extraction/reader.py`.
+- Use PyMuPDF for normal PDF text extraction.
+- Use Tesseract OCR as fallback for scanned PDFs.
+- Handle invalid PDFs, missing files and OCR failures.
+
+### B. LLM Integration
+- Implement `extraction/llm.py`.
+- Support Gemini and Groq using environment configuration.
+- Handle API errors, timeouts, retries and invalid responses.
+- Never hardcode or expose API keys.
+
+### C. Invoice Extraction
+- Implement `extraction/prompts.py`.
+- Implement `extract_invoice(path)`.
+- Return the agreed Pydantic-compatible extraction payload.
+- Preserve literal invoice information.
+- Never fabricate missing values or calculate missing totals.
+
+### D. Confidence and Grounding
+- Verify important extracted fields against source text.
+- Return confidence scores for invoice number, GSTIN, PO number and total.
+- Return grounding information, evidence and extraction warnings.
+- Assign zero confidence when an important field cannot be grounded.
+
+### E. Caching
+- Implement SHA-256-based PDF fingerprinting.
+- Cache validated extraction results under `data/cache/<sha256>.json`.
+- Reuse cached results when the original PDF has not changed.
+
+### F. AI Explanations and Communication
+
+Implement:
+- `summarize_case(invoice, decision)`
+- `draft_vendor_email(invoice, decision)`
+- `draft_approver_reminder(invoice)`
+
+These functions must use factual information supplied by the backend decision JSON.
+
+They must never modify decisions, invent financial amounts, or introduce unsupported rule violations.
+
+### G. Fallback Handling
+- Provide fallback templates for summaries and email drafts.
+- Ensure an unavailable LLM provider does not crash the invoice-processing workflow.
+- Handle missing API keys and model failures gracefully.
+
+---
+
+## 6. What Person C Has Already Implemented
+
+The following backend components are available for integration:
+
+- SQLite database schema and initialization.
+- Synthetic reference-data loading.
+- Pydantic extraction and backend response models.
+- Invoice processing orchestration.
+- Ten deterministic validation rules.
+- Decision engine with precedence: REJECT > FLAG > AUTO_APPROVE.
+- Audit logging.
+- FastAPI foundation and invoice upload functionality.
+
+The backend modules have passed compilation and import checks. The processor's database schema compatibility issue was fixed and tested using a temporary database.
+
+**Note:** The backend is not yet fully integration-tested against Person B's actual extraction output.
+
+---
+
+## 7. Integration Requirements and Boundaries
+
+### Person B → Person C
+
+Person B must provide:
+
+1. The implemented `extract_invoice(path)` function.
+2. A sample validated extraction JSON matching Section 3.
+3. Confidence, grounding, evidence and warning fields.
+4. Confirmation that the output matches the canonical contract.
+5. Extraction failure behaviour and error format.
+
+Person C will use this output to integrate and test the processing pipeline.
+
+### Person B → Person D
+
+Person B must coordinate the fields and outputs required by the frontend, including:
+
+- Extracted invoice information.
+- Confidence-related information where exposed.
+- Case summaries.
+- Vendor email drafts.
+- Approver reminders.
+
+### Non-negotiable boundaries
+
+- Person B must not implement financial decision logic.
+- Person B must not modify `AUTO_APPROVE`, `FLAG`, or `REJECT` decisions.
+- Person B must not alter vendor master bank details.
+- Person B must not correct or manipulate extracted invoice totals.
+- Person B must not change shared data contracts without team agreement.
+- Person B must not modify Person A's PDFs, ground truth or generated truth files.
+
+**Core architecture: AI reads. Python decides. Humans judge.**
+
+---
+
+## 8. Important Edge Cases to Preserve
+
+| Invoice | Expected extraction behaviour |
+|---|---|
+| `invoice_0024.pdf`–`invoice_0027.pdf` | Scanned PDFs requiring OCR |
+| `invoice_0035.pdf` | Missing PO number must remain `null`; do not guess |
+| `invoice_0038.pdf` | Preserve the literal malformed 13-character GSTIN |
+| `invoice_0039.pdf` | Preserve the printed total of `11170.00`; do not correct the maths discrepancy |
+
+Person A's `data/ground_truth.json` and `data/truth/` files are the reference for extraction accuracy.
+
+---
+
+## 9. Pending Integration Work
+
+1. Person B implements the extraction module and provides a working `extract_invoice(path)`.
+2. Test extraction against:
+   - `invoice_0001.pdf` — Layout 1.
+   - `invoice_0002.pdf` — Layout 2.
+   - `invoice_0003.pdf` — Layout 3 with multiple line items.
+   - `invoice_0024.pdf` — scanned invoice.
+3. Compare extracted fields with `data/truth/`.
+4. Verify that the actual extraction payload passes Person C's Pydantic model validation.
+5. Connect extraction output to the invoice-processing service.
+6. Test the complete PDF-to-decision workflow.
+7. Verify that AI explanations and email drafts use the actual backend decision response.
+8. Test fallback behaviour when the LLM provider is unavailable.
+
+---
+
+## 10. Immediate First Tasks for Person B
+
+1. Verify the canonical extraction schema against `docs/DATA_CONTRACTS.md` §3 and `backend/models.py`.
+2. Resolve the JSON schema discrepancy with Person C before implementing the extraction interface.
+3. Set up Tesseract and the required environment variables.
+4. Implement `reader.py`, `llm.py`, and `prompts.py`.
+5. Deliver a rough working `extract_invoice(path)` early.
+6. Test the four sample invoices and share the actual output with Person C.
+7. Continue with caching, grounding, confidence, summaries and communication drafts.
+
+---
+
+## 11. Definition of a Successful Handoff
+
+Person B's extraction layer is ready for backend integration when:
+
+- `extract_invoice(path)` works on digital and scanned PDFs.
+- Its output matches the canonical extraction contract in Section 3.
+- Pydantic validation succeeds.
+- Grounding and confidence information are returned.
+- Missing fields remain null.
+- SHA-256 caching works.
+- Extraction accuracy is measured against Person A's ground truth.
+- Summaries and communication drafts work.
+- Fallback templates work without AI provider access.
+
+**Final responsibility boundary: Person B extracts and explains. Person C validates and decides. Person D presents the results. Person A maintains the source data and ground truth.**
+
+
+
+UPDATION : 
+Status: The backend is ready to receive extraction output. It has been tested with a fake extractor, not yet with your real module, so the first end-to-end run after your branch merges is the real integration test.
+
+1. Where your code plugs in
+
+The only integration point is backend/services/extraction_adapter.py.
+It imports extraction.reader.extract_invoice and calls extract_invoice(stored_path, invoice_id=..., file_name=...).
+stored_path is the server's saved copy, named <invoice_id>.pdf. The original filename is passed as file_name.
+Return a dict or a Pydantic model. The backend overwrites invoice_id and file_name itself, and fills empty defaults for line_items, field_confidence, grounding, evidence and extraction_warnings if they are missing or null.
+Your module is not on main yet, so until it merges, the backend returns a safe 503 on /process.
+
+2. Output schema: follow docs/DATA_CONTRACTS.md §3 and backend/models.py
+
+Use field_confidence (not confidence) and line_total (not amount), and include grounding, evidence, extraction_warnings and currency.
+Money values are two-decimal strings, never floats. Dates are YYYY-MM-DD.
+Missing values are null, never an empty string, zero or a guessed value.
+evidence values may be null, for example when po_number is null in invoice 0035. Note: the backend's ExtractionPayload model still needs this change, and I'll make it shortly. It doesn't block the current flow.
+
+3. Values that must be preserved exactly (tests depend on them)
+
+INV-DEMO-0035: po_number is null.
+INV-DEMO-0038: the malformed 13-character GSTIN, as printed.
+INV-DEMO-0039: the printed total 11170.00, unadjusted.
+Don't clean up or correct values. The backend rules catch these errors.
+
+4. Failure handling (agreed behavior)
+
+You never raise for a bad PDF or AI error. You return a payload with nulls, 0.0 confidence, and the first extraction_warnings entry starting with Extraction failed:.
+The backend detects exactly that prefix. Please keep it stable, since a change breaks detection.
+When it sees that prefix, the backend marks the invoice PROCESSING_FAILED, writes an audit event, and returns 503 EXTRACTION_FAILED to the UI. The invoice can be retried.
+I chose PROCESSING_FAILED instead of NEEDS_REVIEW because a blank payload gives a reviewer nothing to review, and the review endpoint only accepts NEEDS_REVIEW invoices.
+If your code does raise an unexpected exception, the backend treats it the same way.
+Nulls from a successful extraction (for example a missing PO) are not failures. The backend flags them through the specific rule (PO_MISSING, VENDOR_UNKNOWN), as the ground truth expects.
+
+5. Confidence
+
+LOW_CONFIDENCE fires only when a present field's score is below the threshold. A null field never triggers it.
+The threshold is currently 0.80, hardcoded in backend/rules.py. It still needs to become one shared value across our modules, so tell me what you use.
+
+6. Summaries and emails
+
+The backend will call summarize_case(), draft_vendor_email() and draft_approver_reminder() inside try/except, with template fallbacks.
+Please send the exact signatures (arguments and return types).
+Both fields you asked for are already in the decision JSON, and routing and payment scheduling are built and tested:
+required_approver: AP_EXECUTIVE, FINANCE_MANAGER or FINANCE_HEAD, and null for rejected invoices.
+payment_schedule: {invoice_due_date, statutory_deadline, recommended_pay_date, warnings}, and null for rejected invoices. statutory_deadline is always null for now, because the MSME rule isn't approved.
+The LLM never makes or overrides decisions. Only the Python rules produce AUTO_APPROVE, FLAG or REJECT.
+
+7. Do not
+
+Access the database or write to any file under data/.
+
