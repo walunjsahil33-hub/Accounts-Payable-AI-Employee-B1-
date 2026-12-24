@@ -98,6 +98,7 @@ STATUS_PILL_KIND: dict[str, str] = {
     "REJECTED": "bad",
     "PROCESSING_FAILED": "bad",
     "UPLOADED": "info",
+    "PROCESSING": "info",
 }
 
 STEP_ITEMS: tuple[tuple[int, str, str], ...] = (

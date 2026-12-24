@@ -8,6 +8,8 @@ LABELS: dict[str, str] = {
     "AUTO_APPROVE": "Auto-approved",
     "FLAG": "Needs review",
     "REJECT": "Rejected",
+    "UPLOADED": "Received",
+    "PROCESSING": "Being checked",
     "NEEDS_REVIEW": "Needs review",
     "PROCESSED": "Processed",
     "REJECTED": "Rejected",
