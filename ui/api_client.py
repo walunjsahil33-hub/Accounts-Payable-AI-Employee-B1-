@@ -10,6 +10,11 @@ from urllib.parse import quote
 
 import requests
 
+try:
+    import streamlit as st
+except ImportError:  # pragma: no cover - allows importing outside Streamlit
+    st = None
+
 import mock_api
 from mock_api import ApiError
 
@@ -22,20 +27,54 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if load_dotenv is not None:
     load_dotenv(PROJECT_ROOT / ".env")
 
-REQUEST_TIMEOUT = 15
+REQUEST_TIMEOUT = 90
 MONEY_QUANT = Decimal("0.01")
 DEFAULT_API_URL = "http://localhost:8000"
+WAKEUP_MESSAGE = "The service is waking up, this can take up to a minute."
+
+
+def _get_setting(key: str) -> Any:
+    """Read a setting from st.secrets first (guarded), falling back to os.getenv."""
+    if st is not None:
+        try:
+            if key in st.secrets:
+                val = st.secrets[key]
+                if val is not None and str(val).strip() != "":
+                    return val
+        except Exception:
+            pass
+
+    env_val = os.getenv(key)
+    if env_val is not None and env_val.strip() != "":
+        return env_val.strip()
+    return None
 
 
 def is_mock_mode() -> bool:
-    """Return True when USE_MOCK enables the in-memory mock backend."""
-    raw = os.getenv("USE_MOCK", "True").strip().lower()
-    return raw in {"1", "true", "yes", "on"}
+    """Return True when mock mode is enabled or no API_URL is configured."""
+    raw_mock = _get_setting("USE_MOCK")
+    if raw_mock is not None:
+        if isinstance(raw_mock, bool):
+            return raw_mock
+        return str(raw_mock).strip().lower() in {"1", "true", "yes", "on"}
+
+    # If USE_MOCK is unset, use real backend whenever API_URL is configured.
+    return _get_setting("API_URL") is None
 
 
 def get_api_url() -> str:
     """Return the configured backend base URL without a trailing slash."""
-    return os.getenv("API_URL", DEFAULT_API_URL).strip().rstrip("/") or DEFAULT_API_URL
+    raw = _get_setting("API_URL")
+    if raw is None:
+        return DEFAULT_API_URL
+    return str(raw).strip().rstrip("/") or DEFAULT_API_URL
+
+
+def wait_text(default_text: str) -> str:
+    """Show a friendly Render wake-up note in spinners when calling a live backend."""
+    if is_mock_mode():
+        return default_text
+    return f"{default_text} {WAKEUP_MESSAGE}"
 
 
 def money(value: Union[str, int, Decimal, None]) -> str:
@@ -69,10 +108,7 @@ def friendly_error(exc: ApiError) -> str:
         "TIMEOUT",
         "DATABASE_UNAVAILABLE",
     ):
-        return (
-            "Backend is unreachable (Render may be asleep — waking up, retry in 30s). "
-            f"[{exc.code}: {exc.detail}]"
-        )
+        return f"{WAKEUP_MESSAGE} Please try again in a moment."
     if exc.status_code == 415 or exc.code in ("UNSUPPORTED_MEDIA_TYPE", "INVALID_PDF"):
         return f"Not a valid PDF (415): Please upload a valid .pdf file. [{exc.detail}]"
     if exc.status_code == 404 or exc.code == "NOT_FOUND":
@@ -102,20 +138,35 @@ def _parse_error(response: requests.Response) -> ApiError:
 
 def _request(method: str, path: str, **kwargs: Any) -> dict[str, Any]:
     url = f"{get_api_url()}{path}"
+    wait_notice = None
+    if st is not None:
+        try:
+            wait_notice = st.empty()
+            wait_notice.info(WAKEUP_MESSAGE)
+        except Exception:
+            wait_notice = None
+
     try:
-        response = requests.request(method, url, timeout=REQUEST_TIMEOUT, **kwargs)
-    except requests.Timeout as exc:
-        raise ApiError(
-            f"Backend request timed out after {REQUEST_TIMEOUT}s (waking up, retry in 30s).",
-            "TIMEOUT",
-            status_code=504,
-        ) from exc
-    except requests.RequestException as exc:
-        raise ApiError(
-            f"Could not reach backend at {get_api_url()} (waking up, retry in 30s): {exc}",
-            "CONNECTION_ERROR",
-            status_code=503,
-        ) from exc
+        try:
+            response = requests.request(method, url, timeout=REQUEST_TIMEOUT, **kwargs)
+        except requests.Timeout as exc:
+            raise ApiError(
+                f"{WAKEUP_MESSAGE} (Timed out after {REQUEST_TIMEOUT}s.)",
+                "TIMEOUT",
+                status_code=504,
+            ) from exc
+        except requests.RequestException as exc:
+            raise ApiError(
+                f"{WAKEUP_MESSAGE} ({exc})",
+                "CONNECTION_ERROR",
+                status_code=503,
+            ) from exc
+    finally:
+        if wait_notice is not None:
+            try:
+                wait_notice.empty()
+            except Exception:
+                pass
 
     if response.status_code >= 400:
         raise _parse_error(response)
@@ -254,5 +305,6 @@ __all__ = [
     "send_email",
     "stats",
     "upload",
+    "wait_text",
 ]
 

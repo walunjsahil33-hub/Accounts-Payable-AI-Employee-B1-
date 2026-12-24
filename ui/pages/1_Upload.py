@@ -288,20 +288,23 @@ with st.container(key="hero_banner"):
 # Sample Invoices Card (Separated White Card)
 # ---------------------------------------------------------------------------
 existing_total = 0
-list_check_error: str | None = None
+list_check_error: Any = None
 try:
-    with st.spinner("Checking loaded invoices..."):
+    with st.spinner(api_client.wait_text("Checking loaded invoices...")):
         existing = api_client.list(page=1, page_size=1)
     existing_total = int(existing.get("total_items") or 0)
 except ApiError as exc:
-    list_check_error = labels.friendly_ui_error(exc)
+    list_check_error = exc
 
 with st.container(border=True, key="sample_invoices_card"):
     st.subheader("Sample invoices")
     st.caption("Process all 40 sample invoices in one batch to populate the queue and dashboard.")
 
-    if list_check_error:
-        st.warning(list_check_error)
+    if list_check_error is not None:
+        if labels.is_wakeup_error(list_check_error):
+            st.info(labels.friendly_ui_error(list_check_error))
+        else:
+            st.warning(labels.friendly_ui_error(list_check_error))
 
     confirm_duplicates = True
     if existing_total > 0:
@@ -345,7 +348,7 @@ if run_bulk:
         failures = []
         progress_bar = progress_slot.progress(0, text="Starting invoice batch...")
 
-        with st.spinner("Reading and checking sample invoices..."):
+        with st.spinner(api_client.wait_text("Reading and checking sample invoices...")):
             for idx, pdf_path in enumerate(demo_paths, start=1):
                 try:
                     pdf_bytes = pdf_path.read_bytes()
@@ -418,12 +421,12 @@ with st.container(key="upload_bottom_row"):
             if st.button("Upload and process", type="primary", disabled=(uploaded_file is None)):
                 if uploaded_file is not None:
                     try:
-                        with st.spinner("Reading and checking invoice..."):
+                        with st.spinner(api_client.wait_text("Reading and checking invoice...")):
                             upload_res = api_client.upload(uploaded_file.name, uploaded_file.getvalue())
                             proc_res = api_client.process(upload_res["invoice_id"])
                         st.session_state["last_single_result"] = {"process": proc_res}
                     except ApiError as exc:
-                        st.error(labels.friendly_ui_error(exc))
+                        labels.show_api_error(exc)
 
             single_saved = st.session_state.get("last_single_result")
             if single_saved:

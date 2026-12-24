@@ -435,7 +435,7 @@ def _render_detail_and_actions_card(detail: dict[str, Any], invoice_id: str) -> 
                 st.error("Reviewer name is required.")
             else:
                 try:
-                    with st.spinner("Saving approval..."):
+                    with st.spinner(api_client.wait_text("Saving approval...")):
                         res = api_client.review(
                             invoice_id,
                             reviewer.strip(),
@@ -449,7 +449,7 @@ def _render_detail_and_actions_card(detail: dict[str, Any], invoice_id: str) -> 
                     st.session_state["_review_just_acted"] = True
                     st.rerun()
                 except ApiError as exc:
-                    st.error(labels.friendly_ui_error(exc))
+                    labels.show_api_error(exc)
 
     with col_reject:
         if st.button("Reject", width="stretch", key=f"reject_{invoice_id}"):
@@ -459,7 +459,7 @@ def _render_detail_and_actions_card(detail: dict[str, Any], invoice_id: str) -> 
                 st.error("A comment is required when rejecting an invoice.")
             else:
                 try:
-                    with st.spinner("Saving rejection..."):
+                    with st.spinner(api_client.wait_text("Saving rejection...")):
                         res = api_client.review(
                             invoice_id,
                             reviewer.strip(),
@@ -473,12 +473,12 @@ def _render_detail_and_actions_card(detail: dict[str, Any], invoice_id: str) -> 
                     st.session_state["_review_just_acted"] = True
                     st.rerun()
                 except ApiError as exc:
-                    st.error(labels.friendly_ui_error(exc))
+                    labels.show_api_error(exc)
 
     with col_email:
         if st.button("Email vendor", width="stretch", key=f"email_{invoice_id}"):
             try:
-                with st.spinner("Preparing vendor email..."):
+                with st.spinner(api_client.wait_text("Preparing vendor email...")):
                     res = api_client.send_email(invoice_id, "CORRECTION_REQUEST")
                 st.session_state["review_action_feedback"] = {
                     "kind": "email",
@@ -487,7 +487,7 @@ def _render_detail_and_actions_card(detail: dict[str, Any], invoice_id: str) -> 
                 st.session_state["_review_just_acted"] = True
                 st.rerun()
             except ApiError as exc:
-                st.error(labels.friendly_ui_error(exc))
+                labels.show_api_error(exc)
 
     evidence_entries = [
         (display_name, str(evidence.get(key)).strip())
@@ -583,11 +583,11 @@ def _render_draft_email_card(email_draft: str) -> None:
 # Load Queue Data
 # ---------------------------------------------------------------------------
 try:
-    with st.spinner("Loading invoices..."):
+    with st.spinner(api_client.wait_text("Loading invoices...")):
         all_invoices = _load_all_invoices()
 except ApiError as exc:
     st.header("Review Queue")
-    st.error(labels.friendly_ui_error(exc))
+    labels.show_api_error(exc)
     st.stop()
 
 pending_items = [item for item in all_invoices if item.get("status") == "NEEDS_REVIEW"]
@@ -686,10 +686,10 @@ _render_action_feedback()
 # Two Cards in One Row Below: Detail + Actions (Left) | Checks + Email (Right)
 # ---------------------------------------------------------------------------
 try:
-    with st.spinner("Loading invoice details..."):
+    with st.spinner(api_client.wait_text("Loading invoice details...")):
         detail = api_client.get(selected_id)
 except ApiError as exc:
-    st.error(labels.friendly_ui_error(exc))
+    labels.show_api_error(exc)
 else:
     decision_obj = detail.get("decision") or {}
     email_draft = (

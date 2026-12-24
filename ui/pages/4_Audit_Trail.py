@@ -316,13 +316,16 @@ st.caption("Every step taken on an invoice, in order")
 invoices: list[dict[str, Any]] = []
 list_error: ApiError | None = None
 try:
-    with st.spinner("Loading invoices..."):
+    with st.spinner(api_client.wait_text("Loading invoices...")):
         invoices = _load_all_invoices()
 except ApiError as exc:
     list_error = exc
 
 if list_error is not None:
-    st.warning(labels.friendly_ui_error(list_error))
+    if labels.is_wakeup_error(list_error):
+        st.info(labels.friendly_ui_error(list_error))
+    else:
+        st.warning(labels.friendly_ui_error(list_error))
 
 invoices_by_id = {item["invoice_id"]: item for item in invoices if item.get("invoice_id")}
 
@@ -366,13 +369,13 @@ if not target_id:
     st.stop()
 
 try:
-    with st.spinner(f"Loading history..."):
+    with st.spinner(api_client.wait_text("Loading history...")):
         audit_res = api_client.audit(target_id)
 except ApiError as exc:
     if exc.status_code == 404 or exc.code == "NOT_FOUND":
         st.warning("That invoice was not found. Please check the invoice ID and try again.")
     else:
-        st.error(labels.friendly_ui_error(exc))
+        labels.show_api_error(exc)
     st.stop()
 
 selected_inv = invoices_by_id.get(target_id)
