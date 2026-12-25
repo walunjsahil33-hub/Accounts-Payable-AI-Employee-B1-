@@ -129,7 +129,7 @@
       "parameters": {
         "resource": "message",
         "operation": "send",
-        "sendTo": "homingo613@gmail.com",
+        "sendTo": "YOUR_REVIEWER_EMAIL@example.com",
         "subject": "={{ 'Review needed: Invoice ' + $json.invoice_id }}",
         "emailType": "text",
         "message": "={{ 'An incoming invoice was flagged for human review.\\n\\nInvoice ID: ' + $json.invoice_id + '\\nStatus: ' + ($json.status || 'NEEDS_REVIEW') + '\\nRequired Approver: ' + ($json.required_approver || 'AP Executive') + '\\n\\nReasons:\\n- ' + (($json.reasons && $json.reasons.length) ? $json.reasons.join('\\n- ') : 'Flagged by backend checks.') + '\\n\\nReview in the app:\\nhttps://ap-ai-employee.streamlit.app/' }}"

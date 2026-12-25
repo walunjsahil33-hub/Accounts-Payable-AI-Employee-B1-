@@ -1,72 +1,60 @@
 # n8n Email Intake Workflow
 
-This folder contains the n8n workflow (`workflow.json`) that watches a test inbox for incoming PDF invoices, sends them to the FastAPI backend, and emails a reviewer when an invoice is flagged (`decision == "FLAG"`).
+This folder contains the n8n workflow (`AP AI Employee - Email Invoice Intake`, in `n8n/workflow.json`) that watches a dedicated test Gmail inbox for incoming PDF invoices, sends them to the hosted FastAPI backend, and emails a reviewer when an invoice is flagged (`decision == "FLAG"`).
 
 > **Important:** n8n contains **no business rules and no maths**. All validation, matching, and approval routing happen inside the FastAPI backend.
 
 ---
 
-## Important Rule for Hosted n8n (n8n Cloud)
+## Hosted URLs Used by This Workflow
 
-**n8n Cloud cannot reach `localhost` or `127.0.0.1`** (those point to n8n Cloud's own container, not your laptop).
+- **Backend API (Render):** `https://accounts-payable-ai-employee-b1.onrender.com`
+- **Review App (Streamlit):** `https://ap-ai-employee.streamlit.app/`
 
-- Use your hosted **Render backend URL** (for example `https://your-service.onrender.com`), **or**
-- If you are temporarily testing against a backend running on your laptop, expose port `8000` with **`ngrok`**:
-  ```bash
-  ngrok http 8000
-  ```
-  and use the `https://....ngrok-free.app` URL.
+These URLs are already set directly inside the workflow nodes. **n8n Cloud cannot reach `localhost` or `127.0.0.1`**, so keep the Render backend URL when running on n8n Cloud. *(If you ever want to test temporarily against a backend running on your own computer, expose port `8000` with `ngrok http 8000` and replace the Render URL in **Upload Invoice PDF** and **Process Invoice** with your `https://...` ngrok URL.)*
 
 ---
 
-## How the Workflow Works
+## How the Workflow Works (Exact Nodes)
 
-1. **Gmail Trigger (New Email with Attachment):** Polls a dedicated test Gmail inbox for emails with attachments. *(If you prefer IMAP instead of Gmail OAuth, swap this trigger node for n8n's **Email Trigger (IMAP)** node with "Download Attachments" enabled.)*
-2. **Prepare PDF Binary (Force `application/pdf`):** Finds the `.pdf` attachment and ensures its MIME type is set to `application/pdf` (many email servers tag PDFs as `application/octet-stream`, which the backend rejects with HTTP `415`).
-3. **Upload Invoice PDF (`POST {API_URL}/invoices/upload`):** Sends `multipart/form-data` with binary field name **`file`** and `Content-Type: application/pdf`.
-4. **Process Invoice (`POST {API_URL}/invoices/{invoice_id}/process`):** Reads `invoice_id` from the upload response and runs backend extraction + deterministic checks.
-5. **Decision Equals FLAG? (`IF` node):** Checks `{{$json.decision}} === "FLAG"`.
-6. **Gmail Notify Reviewer:** Sends a plain-English alert email containing `invoice_id`, `reasons`, `required_approver`, and a link to the Streamlit Review Queue.
+1. **Gmail Trigger (New Email with Attachment):** Polls your dedicated test Gmail inbox every minute for emails that have attachments (`has:attachment`) and downloads them.
+2. **Prepare PDF Binary (Force application/pdf):** Finds the `.pdf` attachment and forces its binary field (`pdf_file`) to `mimeType: application/pdf` (many mail servers tag PDFs as `application/octet-stream`, which the backend rejects).
+3. **Upload Invoice PDF:** Sends `POST https://accounts-payable-ai-employee-b1.onrender.com/invoices/upload` as `multipart/form-data` with binary field name `file` (mapped from `pdf_file`).
+4. **Process Invoice:** Reads `invoice_id` from the upload response and sends `POST https://accounts-payable-ai-employee-b1.onrender.com/invoices/{{ encodeURIComponent($json.invoice_id) }}/process` to run extraction and validation checks.
+5. **Decision Equals FLAG?:** Checks whether `{{ $json.decision }}` equals `FLAG`.
+6. **Gmail Notify Reviewer:** If true, sends an alert email to `YOUR_REVIEWER_EMAIL@example.com` containing the `invoice_id`, `status`, `required_approver`, `reasons`, and a link to `https://ap-ai-employee.streamlit.app/`.
 
 ---
 
 ## Beginner Setup Steps
 
-### Step 1: Import the workflow
+### Step 1: Import `n8n/workflow.json`
 1. Open your n8n workspace (**n8n Cloud** or self-hosted n8n).
-2. Click **Add workflow** → **⋮ (menu)** → **Import from File...**.
-3. Select `n8n/workflow.json` from this repository.
+2. Click **Add workflow** → **⋮** (top-right menu) → **Import from File...**.
+3. Choose `n8n/workflow.json` from this repository.
 
-### Step 2: Set your hosted URLs
-Set these two values either in **n8n Variables** (`Settings → Variables`, recommended) or directly inside the node URLs / message if your plan does not include Variables:
+### Step 2: Connect Gmail with "Sign in with Google"
+> Never connect a personal or work inbox for a demo. Use a dedicated test Gmail account.
 
-| Variable | Value |
-|---|---|
-| `API_URL` | Your Render backend URL, e.g. `https://your-service.onrender.com` (no trailing slash) |
-| `STREAMLIT_URL` | Your Streamlit Community Cloud URL, e.g. `https://your-app.streamlit.app` |
-
-*(If your n8n plan does not support `$vars`, edit the **Upload Invoice PDF**, **Process Invoice**, and **Gmail Notify Reviewer** nodes directly and replace the `($vars.API_URL || '...')` / `($vars.STREAMLIT_URL || '...')` expression with your actual Render and Streamlit URLs.)*
-
-### Step 3: Connect a dedicated test Gmail account
-> Never connect a personal or work inbox for a demo. Create a dedicated test Gmail account.
-
-1. Click **Gmail Trigger (New Email with Attachment)** → **Credential to connect with** → **Create New Credential** → **Sign in with Google** (test account).
-2. Click **Gmail Notify Reviewer**, select the **same Gmail credential**, and change **To** (`YOUR_TEST_REVIEWER_EMAIL@example.invalid`) to your test reviewer email address.
-3. Click **Save** in the top-right corner.
+1. Double-click **Gmail Trigger (New Email with Attachment)**.
+2. Under **Credential to connect with**, click **Create New Credential**, choose **Sign in with Google**, and sign in with your dedicated test Gmail account. *(The exported JSON uses the placeholder ID `YOUR_GMAIL_CREDENTIAL_ID` — creating and selecting your credential here replaces it in your n8n workspace.)*
+3. Double-click **Gmail Notify Reviewer**.
+4. Under **Credential to connect with**, select the **same Gmail credential** you just connected.
+5. In the **To** field, replace `YOUR_REVIEWER_EMAIL@example.com` with **your own email address** where you want flagged-invoice alerts delivered.
+6. Click **Save** in the top-right corner of n8n.
 
 ---
 
 ## How to Test with One Email
 
-1. Make sure your Render backend is awake by visiting `https://<your-render-service>.onrender.com/health` in a browser (wait ~30–60s on free tier until it returns `{"status":"ok",...}`).
-2. In n8n, toggle the workflow **Active** (or click **Test workflow** / **Execute step** on the trigger node).
-3. From another email account, send one email to your dedicated test Gmail inbox:
+1. Wake up the free Render backend first by opening `https://accounts-payable-ai-employee-b1.onrender.com/health` in your browser (it may take ~30–60 seconds on a cold start until it returns `{"status":"ok",...}`).
+2. In n8n, toggle the workflow **Active** (or click **Execute step** / test the workflow manually).
+3. From another email address, send one email to your connected test Gmail inbox:
    - **Subject:** `Test invoice`
-   - **Attachment:** [`data/invoices/invoice_0029.pdf`](../data/invoices/invoice_0029.pdf) *(synthetic flagged invoice — Price above PO)*
-4. Within 1 minute (or immediately when testing manually), inspect the execution log in n8n:
-   - **Prepare PDF Binary** outputs binary property `pdf_file` with `mimeType: application/pdf`.
-   - **Upload Invoice PDF** returns HTTP `201` with `invoice_id` (e.g. `INV-...`).
-   - **Process Invoice** returns HTTP `200` with `"decision": "FLAG"`.
-   - **Decision Equals FLAG?** routes to **true** and **Gmail Notify Reviewer** sends the alert containing the `invoice_id`, `reasons`, and Streamlit link.
-5. Open your **Streamlit app** → **Review Queue** and confirm the uploaded invoice appears under **Pending**.
-
+   - **Attachment:** [`data/invoices/invoice_0029.pdf`](../data/invoices/invoice_0029.pdf) *(a synthetic flagged invoice — Price above PO)*
+4. Check the execution in n8n:
+   - **Prepare PDF Binary (Force application/pdf)** outputs `pdf_file` as `application/pdf`.
+   - **Upload Invoice PDF** returns `invoice_id`.
+   - **Process Invoice** returns `"decision": "FLAG"`.
+   - **Decision Equals FLAG?** takes the **true** branch and **Gmail Notify Reviewer** sends the email to the address you put in **To**.
+5. Open `https://ap-ai-employee.streamlit.app/`, go to **Review Queue**, and confirm the invoice appears under **Pending**.
