@@ -244,3 +244,9 @@ Uploaded PDFs are untrusted. The backend must enforce file type and size checks,
 ## 11. Project status
 
 This README is the project-level guide. The API and data contracts are the authoritative shared implementation interfaces. If code and contract documents disagree, raise the mismatch and resolve it with the team before changing shared behavior.
+
+## 12. Known limitations
+
+- **Scanned test invoices:** Three scanned test invoices (`0025`, `0026`, and `0027`) are intentionally blurry, so the system sends them to human review instead of auto-approving them. That is the safe behaviour, and it means the demo shows **25 auto-approved / 14 for review / 1 rejected** rather than `28 / 11 / 1`.
+- **Free hosting cold start:** The free Render backend server goes to sleep when idle, so the very first request after a pause can take about a minute to wake up.
+- **Database resets on restart:** On the free Render tier without persistent disk storage, the backend database resets whenever the server restarts, so uploaded demo invoices disappear until you process them again.
