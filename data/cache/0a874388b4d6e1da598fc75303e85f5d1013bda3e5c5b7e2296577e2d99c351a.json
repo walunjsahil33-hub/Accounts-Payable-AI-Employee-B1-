@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "prompt_hash": "af5d9080f915bea2c232373cb4adf495d5f1b700e203f647c2c86a5cf94b9495",
+    "model": "gemini-3.5-flash-lite",
+    "ocr_version": "400-rgb-psm4"
+  },
+  "payload": {
+    "invoice_id": "INV-DB3478F025CD",
+    "file_name": "invoice_0008.pdf",
+    "vendor_name": "Aravalli Safety Equipment Co",
+    "vendor_gstin": "29GSWKG7672I9ZF",
+    "invoice_number": "ASE/2026/1008",
+    "invoice_date": "2026-10-15",
+    "due_date": "2026-11-29",
+    "po_number": "PO-2026-0008",
+    "line_items": [
+      {
+        "description": "Stainless Steel Valve DN25",
+        "quantity": "25",
+        "unit_price": "2200.00",
+        "tax_rate": "12.00",
+        "line_total": "55000.00"
+      }
+    ],
+    "subtotal": "55000.00",
+    "tax_amount": "6600.00",
+    "total": "61600.00",
+    "bank_account_last4": "9830",
+    "currency": "INR",
+    "field_confidence": {
+      "invoice_number": 1.0,
+      "vendor_gstin": 1.0,
+      "po_number": 1.0,
+      "total": 1.0
+    },
+    "grounding": {
+      "invoice_number": true,
+      "vendor_gstin": true,
+      "po_number": true,
+      "total": true
+    },
+    "evidence": {
+      "invoice_number": "Invoice #: ASE/2026/1008",
+      "vendor_gstin": "Supplier GSTIN: 29GSWKG7672I9ZF",
+      "po_number": "PO Ref: PO-2026-0008",
+      "total": "INR 61600.00"
+    },
+    "extraction_warnings": []
+  }
+}

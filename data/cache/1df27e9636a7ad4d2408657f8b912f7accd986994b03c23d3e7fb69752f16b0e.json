@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "prompt_hash": "af5d9080f915bea2c232373cb4adf495d5f1b700e203f647c2c86a5cf94b9495",
+    "model": "gemini-3.5-flash-lite",
+    "ocr_version": "400-rgb-psm4"
+  },
+  "payload": {
+    "invoice_id": "INV-5C348175D234",
+    "file_name": "invoice_0009.pdf",
+    "vendor_name": "Satpura Office Automation",
+    "vendor_gstin": "24XSNSM5328P6Z3",
+    "invoice_number": "SOA/2026/1009",
+    "invoice_date": "2026-10-16",
+    "due_date": "2026-12-15",
+    "po_number": "PO-2026-0009",
+    "line_items": [
+      {
+        "description": "A4 Copier Paper 80GSM (Ream)",
+        "quantity": "20",
+        "unit_price": "260.00",
+        "tax_rate": "18.00",
+        "line_total": "5200.00"
+      }
+    ],
+    "subtotal": "5200.00",
+    "tax_amount": "936.00",
+    "total": "6136.00",
+    "bank_account_last4": "2796",
+    "currency": "INR",
+    "field_confidence": {
+      "invoice_number": 1.0,
+      "vendor_gstin": 1.0,
+      "po_number": 1.0,
+      "total": 1.0
+    },
+    "grounding": {
+      "invoice_number": true,
+      "vendor_gstin": true,
+      "po_number": true,
+      "total": true
+    },
+    "evidence": {
+      "invoice_number": "Invoice Number: SOA/2026/1009",
+      "vendor_gstin": "GSTIN: 24XSNSM5328P6Z3",
+      "po_number": "Purchase Order: PO-2026-0009",
+      "total": "INR 6136.00"
+    },
+    "extraction_warnings": []
+  }
+}

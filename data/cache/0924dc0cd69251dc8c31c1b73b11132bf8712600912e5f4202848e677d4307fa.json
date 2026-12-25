@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "prompt_hash": "af5d9080f915bea2c232373cb4adf495d5f1b700e203f647c2c86a5cf94b9495",
+    "model": "gemini-3.5-flash-lite",
+    "ocr_version": "400-rgb-psm4"
+  },
+  "payload": {
+    "invoice_id": "INV-61C7A4CE6967",
+    "file_name": "invoice_0002.pdf",
+    "vendor_name": "Narmada Precision Fasteners LLP",
+    "vendor_gstin": "29GHQTA8386HTZH",
+    "invoice_number": "NPF/2026/1002",
+    "invoice_date": "2026-10-09",
+    "due_date": "2026-11-23",
+    "po_number": "PO-2026-0002",
+    "line_items": [
+      {
+        "description": "Corrugated Shipping Carton 18x14x12",
+        "quantity": "10",
+        "unit_price": "85.00",
+        "tax_rate": "28.00",
+        "line_total": "850.00"
+      }
+    ],
+    "subtotal": "850.00",
+    "tax_amount": "238.00",
+    "total": "1088.00",
+    "bank_account_last4": "1106",
+    "currency": "INR",
+    "field_confidence": {
+      "invoice_number": 1.0,
+      "vendor_gstin": 1.0,
+      "po_number": 1.0,
+      "total": 1.0
+    },
+    "grounding": {
+      "invoice_number": true,
+      "vendor_gstin": true,
+      "po_number": true,
+      "total": true
+    },
+    "evidence": {
+      "invoice_number": "Invoice #: NPF/2026/1002",
+      "vendor_gstin": "Supplier GSTIN: 29GHQTA8386HTZH",
+      "po_number": "PO Ref: PO-2026-0002",
+      "total": "INR 1088.00"
+    },
+    "extraction_warnings": []
+  }
+}

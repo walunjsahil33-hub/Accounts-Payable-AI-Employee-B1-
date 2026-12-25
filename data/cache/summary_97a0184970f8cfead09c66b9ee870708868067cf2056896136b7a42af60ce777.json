@@ -1,0 +1,3 @@
+{
+  "text": "Invoice SOA/2026/1039 from Satpura Office Automation dated 2026-11-15 for 11170.00 INR has been flagged for a finance review with a status of NEEDS_REVIEW. The invoice failed the MATHS_ERROR rule because the subtotal plus tax equals 10920.00, which does not match the total of 11170.00. The case requires AP_EXECUTIVE approval."
+}
