@@ -90,10 +90,10 @@ with refresh_col:
         st.rerun()
 
 try:
-    with st.spinner("Loading dashboard metrics..."):
+    with st.spinner(api_client.wait_text("Loading dashboard metrics...")):
         stats_data = api_client.stats()
 except ApiError as exc:
-    st.error(labels.friendly_ui_error(exc))
+    labels.show_api_error(exc)
     st.stop()
 
 total_invoices = int(stats_data.get("total_invoices") or 0)
@@ -225,10 +225,10 @@ with right_chart_col:
             rejected_count,
         )
         try:
-            with st.spinner("Loading exception summary..."):
+            with st.spinner(api_client.wait_text("Loading exception summary...")):
                 rule_counts, detail_errors = _load_exception_rule_counts(cache_key)
         except ApiError as exc:
-            st.error(labels.friendly_ui_error(exc))
+            labels.show_api_error(exc)
         else:
             if detail_errors:
                 st.warning("Some exception details could not be loaded.")
