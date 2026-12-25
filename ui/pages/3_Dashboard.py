@@ -156,6 +156,12 @@ theme.kpi_cards_row(
     ]
 )
 
+money_protected_val = stats_data.get("money_protected")
+if money_protected_val is not None:
+    with st.container(border=True):
+        st.metric("Money protected", api_client.money(money_protected_val))
+        st.caption("Total value of invoices rejected or still waiting for review.")
+
 # ---------------------------------------------------------------------------
 # 2) Donut Chart (Decisions) + Horizontal Bar Chart (Why invoices were flagged)
 # ---------------------------------------------------------------------------

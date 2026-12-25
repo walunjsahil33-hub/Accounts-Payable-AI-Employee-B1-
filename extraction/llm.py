@@ -26,7 +26,8 @@ except ImportError:  # pragma: no cover - handled cleanly if not installed
 logger = logging.getLogger(__name__)
 
 # Model settings (change these if your account uses different model IDs)
-GEMINI_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_MODEL = (os.getenv("GEMINI_MODEL") or "").strip() or DEFAULT_GEMINI_MODEL
 GROQ_MODEL = "llama-3.3-70b-versatile"
 
 REQUEST_TIMEOUT_SECONDS = 30
@@ -100,8 +101,9 @@ def _call_gemini(prompt: str, api_key: str) -> str:
         api_key=api_key,
         http_options=genai_types.HttpOptions(timeout=REQUEST_TIMEOUT_SECONDS * 1000),
     )
+    model_name = (os.getenv("GEMINI_MODEL") or "").strip() or GEMINI_MODEL
     response: Any = client.models.generate_content(
-        model=GEMINI_MODEL,
+        model=model_name,
         contents=prompt,
         config=genai_types.GenerateContentConfig(temperature=TEMPERATURE),
     )
