@@ -11,7 +11,7 @@ LABELS: dict[str, str] = {
     "UPLOADED": "Received",
     "PROCESSING": "Being checked",
     "NEEDS_REVIEW": "Needs review",
-    "PROCESSED": "Processed",
+    "PROCESSED": "Payment scheduled",
     "REJECTED": "Rejected",
     "PAID_SCHEDULED": "Payment scheduled",
     "PROCESSING_FAILED": "Failed",

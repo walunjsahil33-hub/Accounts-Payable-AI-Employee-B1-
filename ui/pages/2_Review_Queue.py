@@ -621,13 +621,12 @@ all_queue_items = [
     item
     for item in all_invoices
     if item.get("decision") == "FLAG"
-    or item.get("status") in ("NEEDS_REVIEW", "PAID_SCHEDULED", "REJECTED")
+    or item.get("status") in ("NEEDS_REVIEW", "PROCESSED", "PAID_SCHEDULED", "REJECTED")
 ]
 approved_items = [
     item
     for item in all_invoices
-    if item.get("status") == "PAID_SCHEDULED"
-    or (item.get("decision") == "FLAG" and item.get("status") == "PROCESSED")
+    if item.get("status") in ("PROCESSED", "PAID_SCHEDULED")
 ]
 rejected_items = [item for item in all_invoices if item.get("status") == "REJECTED"]
 
