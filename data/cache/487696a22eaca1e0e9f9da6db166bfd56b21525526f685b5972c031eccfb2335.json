@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "prompt_hash": "af5d9080f915bea2c232373cb4adf495d5f1b700e203f647c2c86a5cf94b9495",
+    "model": "gemini-3.5-flash-lite",
+    "ocr_version": "400-rgb-psm4"
+  },
+  "payload": {
+    "invoice_id": "INV-79386D496904",
+    "file_name": "invoice_0023.pdf",
+    "vendor_name": "Deccan Polymer Works",
+    "vendor_gstin": "07WNKIE3511M7ZM",
+    "invoice_number": "DPW/2026/1023",
+    "invoice_date": "2026-10-30",
+    "due_date": "2026-12-29",
+    "po_number": "PO-2026-0023",
+    "line_items": [
+      {
+        "description": "PVC Copper Cable 2.5 sqmm (100m)",
+        "quantity": "25",
+        "unit_price": "1650.00",
+        "tax_rate": "5.00",
+        "line_total": "41250.00"
+      }
+    ],
+    "subtotal": "41250.00",
+    "tax_amount": "2062.50",
+    "total": "43312.50",
+    "bank_account_last4": "6635",
+    "currency": "INR",
+    "field_confidence": {
+      "invoice_number": 1.0,
+      "vendor_gstin": 1.0,
+      "po_number": 1.0,
+      "total": 1.0
+    },
+    "grounding": {
+      "invoice_number": true,
+      "vendor_gstin": true,
+      "po_number": true,
+      "total": true
+    },
+    "evidence": {
+      "invoice_number": "Invoice #: DPW/2026/1023",
+      "vendor_gstin": "Supplier GSTIN: 07WNKIE3511M7ZM",
+      "po_number": "PO Ref: PO-2026-0023",
+      "total": "INR 43312.50"
+    },
+    "extraction_warnings": []
+  }
+}

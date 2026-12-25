@@ -1,0 +1,3 @@
+{
+  "text": "Invoice ASE/2026/1038 from Aravalli Safety Equipment Co for INR 70400.00, dated 2026-11-14 with due date 2026-12-29, has been flagged for review. The decision is FLAG and the status is NEEDS_REVIEW, requiring approval from the FINANCE_MANAGER. The failed rule is GSTIN_FORMAT, because the GSTIN is missing or has an invalid format."
+}

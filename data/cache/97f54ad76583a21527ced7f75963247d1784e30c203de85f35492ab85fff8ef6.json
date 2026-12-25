@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "prompt_hash": "af5d9080f915bea2c232373cb4adf495d5f1b700e203f647c2c86a5cf94b9495",
+    "model": "gemini-3.5-flash-lite",
+    "ocr_version": "400-rgb-psm4"
+  },
+  "payload": {
+    "invoice_id": "INV-55D392BE8553",
+    "file_name": "invoice_0033.pdf",
+    "vendor_name": "Malwa Hardware Syndicate",
+    "vendor_gstin": "27VXDVR4514NBZT",
+    "invoice_number": "MHS/2026/1033",
+    "invoice_date": "2026-11-09",
+    "due_date": "2026-12-09",
+    "po_number": "PO-2026-9001",
+    "line_items": [
+      {
+        "description": "PVC Copper Cable 2.5 sqmm (100m)",
+        "quantity": "15",
+        "unit_price": "500.00",
+        "tax_rate": "18.00",
+        "line_total": "7500.00"
+      }
+    ],
+    "subtotal": "7500.00",
+    "tax_amount": "1350.00",
+    "total": "8850.00",
+    "bank_account_last4": "1053",
+    "currency": "INR",
+    "field_confidence": {
+      "invoice_number": 1.0,
+      "vendor_gstin": 1.0,
+      "po_number": 1.0,
+      "total": 1.0
+    },
+    "grounding": {
+      "invoice_number": true,
+      "vendor_gstin": true,
+      "po_number": true,
+      "total": true
+    },
+    "evidence": {
+      "invoice_number": "Invoice Number: MHS/2026/1033",
+      "vendor_gstin": "GSTIN: 27VXDVR4514NBZT",
+      "po_number": "Purchase Order: PO-2026-9001",
+      "total": "INR 8850.00"
+    },
+    "extraction_warnings": []
+  }
+}

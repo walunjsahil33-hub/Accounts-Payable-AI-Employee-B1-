@@ -232,7 +232,7 @@ Note: Tests use isolated temporary SQLite databases and upload directories via `
 - GSTIN checking is regex/format validation only, not government-registry verification.
 - A 2% price variance is the current project assumption; exactly 2% is within tolerance.
 - Approval thresholds are demonstration assumptions, not a statement of any real company's policy.
-- MSME statutory payment deadlines require finance/legal confirmation and reliable vendor metadata before they can be treated as authoritative.
+- MSME vendors are flagged; the 45-day legal deadline date is not calculated yet (statutory payment deadlines also require finance/legal confirmation and reliable vendor metadata before they can be treated as authoritative).
 - Payment scheduling and email sending are simulations. No real funds are transferred and no real email is sent.
 
 ## 10. Security and data policy
@@ -244,3 +244,11 @@ Uploaded PDFs are untrusted. The backend must enforce file type and size checks,
 ## 11. Project status
 
 This README is the project-level guide. The API and data contracts are the authoritative shared implementation interfaces. If code and contract documents disagree, raise the mismatch and resolve it with the team before changing shared behavior.
+
+## 12. Known limitations
+
+- **Scanned test invoices:** Three scanned test invoices (`0025`, `0026`, and `0027`) are intentionally blurry, so the system sends them to human review instead of auto-approving them. That is the safe behaviour, and it means the demo shows **25 auto-approved / 14 for review / 1 rejected** rather than `28 / 11 / 1`.
+- **Free hosting cold start:** The free Render backend server goes to sleep when idle, so the very first request after a pause can take about a minute to wake up.
+- **Database resets on restart:** On the free Render tier without persistent disk storage, the backend database resets whenever the server restarts, so uploaded demo invoices disappear until you process them again.
+- **Past sample dates:** The sample invoices are dated in the past, so many show as overdue when checked against today's date.
+- **Demo-only API security:** The demo API has no login; it is for demonstration only and would need authentication (such as an API key) and a real database for production use.
