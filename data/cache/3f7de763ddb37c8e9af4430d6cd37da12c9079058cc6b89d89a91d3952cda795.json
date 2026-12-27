@@ -1,0 +1,57 @@
+{
+  "meta": {
+    "prompt_hash": "af5d9080f915bea2c232373cb4adf495d5f1b700e203f647c2c86a5cf94b9495",
+    "model": "gemini-3.5-flash-lite",
+    "ocr_version": "400-rgb-psm4"
+  },
+  "payload": {
+    "invoice_id": "INV-3A39002EFD54",
+    "file_name": "invoice_0007.pdf",
+    "vendor_name": "Chambal Logistics Supplies",
+    "vendor_gstin": "09IUWRH5030ZLZP",
+    "invoice_number": "CLS/2026/1007",
+    "invoice_date": "2026-10-14",
+    "due_date": "2026-11-13",
+    "po_number": "PO-2026-0007",
+    "line_items": [
+      {
+        "description": "Thermal Barcode Label Roll (1000 pcs)",
+        "quantity": "10",
+        "unit_price": "310.00",
+        "tax_rate": "5.00",
+        "line_total": "3100.00"
+      },
+      {
+        "description": "Stainless Steel Valve DN25",
+        "quantity": "25",
+        "unit_price": "2200.00",
+        "tax_rate": "12.00",
+        "line_total": "55000.00"
+      }
+    ],
+    "subtotal": "58100.00",
+    "tax_amount": "6755.00",
+    "total": "64855.00",
+    "bank_account_last4": "5386",
+    "currency": "INR",
+    "field_confidence": {
+      "invoice_number": 1.0,
+      "vendor_gstin": 1.0,
+      "po_number": 1.0,
+      "total": 1.0
+    },
+    "grounding": {
+      "invoice_number": true,
+      "vendor_gstin": true,
+      "po_number": true,
+      "total": true
+    },
+    "evidence": {
+      "invoice_number": "Invoice No: CLS/2026/1007",
+      "vendor_gstin": "GSTIN: 09IUWRH5030ZLZP",
+      "po_number": "PO Number: PO-2026-0007",
+      "total": "INR 64855.00"
+    },
+    "extraction_warnings": []
+  }
+}

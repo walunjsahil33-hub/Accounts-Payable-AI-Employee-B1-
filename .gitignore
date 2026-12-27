@@ -237,7 +237,8 @@ data/*.sqlite
 data/*.sqlite3
 
 # Generated extraction cache
-data/cache/
+data/cache/*
+!data/cache/*.json
 
 # Application logs
 logs/

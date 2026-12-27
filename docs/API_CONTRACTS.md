@@ -202,7 +202,7 @@ Records a human review for an invoice requiring review.
   "outcome": "APPROVE",
   "comment": "PO and receipt evidence checked.",
   "reviewed_at": "2026-12-01T10:00:00Z",
-  "status": "PROCESSED"
+  "status": "PAID_SCHEDULED"
 }
 ```
 
@@ -211,7 +211,7 @@ Rules:
 - Return `409` if the invoice is in another state or already has a final review.
 - Do not overwrite the original automated decision or rule results.
 - Store the review as a separate record and append an audit event.
-- Map the review outcome to the resulting workflow status consistently. `APPROVE` may move to `PROCESSED`; `REJECT` to `REJECTED`; `REQUEST_CORRECTION` remains `NEEDS_REVIEW` or moves to a separately agreed correction state. Document the selected behavior in implementation.
+- Map the review outcome to the resulting workflow status consistently. `APPROVE` moves to `PAID_SCHEDULED`; `REJECT` to `REJECTED`; `REQUEST_CORRECTION` remains `NEEDS_REVIEW` or moves to a separately agreed correction state. Document the selected behavior in implementation.
 
 ## 8. `GET /stats`
 

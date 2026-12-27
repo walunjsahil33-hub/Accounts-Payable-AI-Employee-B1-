@@ -133,6 +133,18 @@ def _format_readable_value(key: str, val: Any) -> str:
             return "None"
         if key == "failed_rules":
             return ", ".join(labels.label(str(code)) for code in val)
+        if key == "rule_results":
+            failed_names = [
+                labels.label(str(item.get("code")))
+                for item in val
+                if isinstance(item, dict) and item.get("passed") is False
+            ]
+            passed_count = sum(
+                1 for item in val if isinstance(item, dict) and item.get("passed") is True
+            )
+            if failed_names:
+                return f"{passed_count} passed; issues: {', '.join(failed_names)}"
+            return f"All {passed_count} checks passed"
         return ", ".join(_format_readable_value(key, item) for item in val)
     if isinstance(val, dict):
         if not val:
@@ -143,7 +155,7 @@ def _format_readable_value(key: str, val: Any) -> str:
             if sub_v is not None and sub_v != ""
         ]
         return "; ".join(parts) if parts else "None"
-    if key in ("decision", "status", "new_status"):
+    if key in ("decision", "status", "new_status", "previous_status"):
         return labels.label(str(val))
     if key == "required_approver":
         return labels.approver_label(str(val))
@@ -161,8 +173,10 @@ def _format_detail_items(details: Any) -> list[tuple[str, str]]:
     key_names = {
         "decision": "Decision",
         "status": "Status",
+        "previous_status": "Previous status",
         "new_status": "New status",
         "failed_rules": "Issues found",
+        "rule_results": "Checks",
         "reasons": "Reasons",
         "required_approver": "Required approver",
         "outcome": "Review outcome",
@@ -171,6 +185,14 @@ def _format_detail_items(details: Any) -> list[tuple[str, str]]:
         "recipient": "Recipient",
         "subject": "Subject",
         "file_name": "File name",
+        "recommended_pay_date": "Suggested pay date",
+        "invoice_due_date": "Invoice due date",
+        "statutory_deadline": "Statutory deadline",
+        "warnings": "Notes",
+        "approved_by": "Approved by",
+        "summary": "Case summary prepared",
+        "email_draft": "Vendor email draft prepared",
+        "total": "Invoice total",
     }
     skip_keys = {"review_id", "invoice_id"}
     items: list[tuple[str, str]] = []
@@ -193,71 +215,125 @@ def _ensure_sentence(text: str) -> str:
 
 
 def _event_presentation(ev: dict[str, Any], actor_raw: str, actor_name: str) -> tuple[str, str, str]:
-    event_type = str(ev.get("event_type") or "").strip()
-    lowered_type = event_type.lower()
+    event_type = str(ev.get("event_type") or "").strip().lower()
     details = ev.get("details") if isinstance(ev.get("details"), dict) else {}
 
-    if lowered_type == "invoice_uploaded":
+    if event_type == "invoice_uploaded":
         return ("Invoice uploaded", "Invoice received from the upload page.", "system")
 
-    if "started" in lowered_type or lowered_type in ("invoice_processing_started", "checks_started"):
+    if event_type in ("invoice_processing_started", "checks_started"):
         return ("Checks started", "Automated reading and checks started for this invoice.", "system")
 
-    if "extract" in lowered_type or "read" in lowered_type or actor_raw.strip().lower() == "ai":
-        return ("Invoice read", "Key fields were read from the invoice document.", "ai")
+    if event_type == "extraction_failed":
+        return ("Reading failed", "The invoice text could not be read automatically.", "review")
 
-    if lowered_type == "invoice_processed":
-        title = "Checks completed"
+    if event_type == "processing_failed":
+        return ("Checking failed", "An error stopped checking before a decision could be made.", "review")
+
+    if event_type in ("invoice_decision_created", "invoice_processed"):
+        title = "System decision" if event_type == "invoice_decision_created" else "Checks completed"
         decision_val = str(details.get("decision") or "").upper()
+        status_val = str(details.get("status") or "").upper()
         failed_rules = details.get("failed_rules")
         reasons_raw = details.get("reasons")
+        rule_results = details.get("rule_results")
 
         reason_parts: list[str] = []
         if isinstance(reasons_raw, list) and reasons_raw:
             reason_parts = [str(r).strip().rstrip(".") for r in reasons_raw if str(r).strip()]
         elif isinstance(failed_rules, list) and failed_rules:
             reason_parts = [labels.label(str(code)) for code in failed_rules]
+        elif isinstance(rule_results, list):
+            reason_parts = [
+                str(r.get("message") or labels.label(r.get("code"))).strip().rstrip(".")
+                for r in rule_results
+                if isinstance(r, dict) and r.get("passed") is False
+            ]
 
         if decision_val == "AUTO_APPROVE" and not reason_parts:
-            return (title, "Decision: Auto-approved. All checks passed.", "approved")
+            dot = "review" if status_val == "NEEDS_REVIEW" else "approved"
+            return (title, "The system made a decision on this invoice: Auto-approved. All checks passed.", dot)
 
-        dec_label = labels.label(decision_val) if decision_val else "Completed"
+        dec_label = labels.label(decision_val) if decision_val else ""
         if reason_parts:
-            reason_text = "; ".join(reason_parts)
-            return (title, f"Decision: {dec_label}. Reason: {_ensure_sentence(reason_text)}", "review")
-        return (title, f"Decision: {dec_label}.", "review" if decision_val == "FLAG" else "system")
+            prefix = f"The system made a decision on this invoice: {dec_label}." if dec_label else "The system made a decision on this invoice."
+            return (title, f"{prefix} Reason: {_ensure_sentence('; '.join(reason_parts))}", "review")
+        if dec_label:
+            return (title, f"The system made a decision on this invoice: {dec_label}.", "review" if decision_val in ("FLAG", "REJECT") else "system")
+        return (title, "The system made a decision on this invoice.", "system")
 
-    if lowered_type == "invoice_reviewed":
+    if event_type == "approval_routed":
+        approver = details.get("required_approver")
+        if approver:
+            return (
+                "Approval routed",
+                f"Routed to {labels.approver_label(str(approver))} based on the invoice amount.",
+                "review",
+            )
+        return ("Approval routed", "Routed to an approver based on the invoice amount.", "review")
+
+    if event_type == "payment_schedule_recommended":
+        pay_date = str(details.get("recommended_pay_date") or "").strip()
+        if pay_date:
+            return (
+                "Payment date suggested",
+                f"Suggested payment date is {pay_date}, waiting for human approval.",
+                "system",
+            )
+        return ("Payment date suggested", "A suggested payment date was prepared while waiting for approval.", "system")
+
+    if event_type == "payment_scheduled":
+        pay_date = str(details.get("recommended_pay_date") or "").strip()
+        if pay_date:
+            return ("Payment scheduled", f"Payment was scheduled for {pay_date}.", "approved")
+        return ("Payment scheduled", "Payment scheduling was recorded after approval.", "approved")
+
+    if event_type == "summary_generated":
+        if details.get("email_draft"):
+            return ("Summary prepared", "A plain-English case summary and vendor email draft were prepared.", "ai")
+        return ("Summary prepared", "A plain-English case summary was prepared for reviewers.", "ai")
+
+    if event_type in ("review_recorded", "invoice_reviewed"):
         outcome = str(details.get("outcome") or "").upper()
         comment = str(details.get("comment") or "").strip()
         if outcome == "APPROVE":
             title = f"Approved by {actor_name}"
             dot_kind = "approved"
-            default_sentence = "Invoice approved and moved forward for payment scheduling."
+            outcome_phrase = "approved"
         elif outcome == "REJECT":
             title = f"Rejected by {actor_name}"
             dot_kind = "review"
-            default_sentence = "Invoice rejected during review."
+            outcome_phrase = "rejected"
+        elif outcome == "REQUEST_CORRECTION":
+            title = f"Correction requested by {actor_name}"
+            dot_kind = "review"
+            outcome_phrase = "correction requested"
         else:
             title = f"Reviewed by {actor_name}"
             dot_kind = "review"
-            default_sentence = "Review decision recorded."
+            outcome_phrase = ""
 
-        sentence = _ensure_sentence(f'Decision recorded with note: "{comment}"' if comment else default_sentence)
+        if comment and outcome_phrase:
+            sentence = _ensure_sentence(f'A reviewer recorded their decision ({outcome_phrase}): "{comment}"')
+        elif comment:
+            sentence = _ensure_sentence(f'A reviewer recorded their decision: "{comment}"')
+        elif outcome_phrase:
+            sentence = f"A reviewer recorded their decision: {outcome_phrase}."
+        else:
+            sentence = "A reviewer recorded their decision on this invoice."
         return (title, sentence, dot_kind)
 
-    if lowered_type == "email_sent_simulated":
+    if event_type == "email_sent_simulated":
         return (
             "Email to vendor prepared",
             "Draft email prepared for review (demo only, nothing was sent).",
             "email",
         )
 
-    friendly_title = event_type.replace("_", " ").capitalize() or "Activity recorded"
-    if friendly_title.lower() == "invoice processing started":
-        friendly_title = "Checks started"
-        return (friendly_title, "Automated reading and checks started for this invoice.", "system")
-    return (friendly_title, "Step recorded in the activity history.", "system")
+    if actor_raw.strip().lower() == "ai":
+        return ("Invoice read", "Key fields were read from the invoice document.", "ai")
+
+    return ("Activity recorded", "A processing step was recorded for this invoice.", "system")
 
 
 def _render_timeline(events: list[dict[str, Any]]) -> None:
@@ -316,13 +392,16 @@ st.caption("Every step taken on an invoice, in order")
 invoices: list[dict[str, Any]] = []
 list_error: ApiError | None = None
 try:
-    with st.spinner("Loading invoices..."):
+    with st.spinner(api_client.wait_text("Loading invoices...")):
         invoices = _load_all_invoices()
 except ApiError as exc:
     list_error = exc
 
 if list_error is not None:
-    st.warning(labels.friendly_ui_error(list_error))
+    if labels.is_wakeup_error(list_error):
+        st.info(labels.friendly_ui_error(list_error))
+    else:
+        st.warning(labels.friendly_ui_error(list_error))
 
 invoices_by_id = {item["invoice_id"]: item for item in invoices if item.get("invoice_id")}
 
@@ -366,13 +445,13 @@ if not target_id:
     st.stop()
 
 try:
-    with st.spinner(f"Loading history..."):
+    with st.spinner(api_client.wait_text("Loading history...")):
         audit_res = api_client.audit(target_id)
 except ApiError as exc:
     if exc.status_code == 404 or exc.code == "NOT_FOUND":
         st.warning("That invoice was not found. Please check the invoice ID and try again.")
     else:
-        st.error(labels.friendly_ui_error(exc))
+        labels.show_api_error(exc)
     st.stop()
 
 selected_inv = invoices_by_id.get(target_id)

@@ -90,10 +90,10 @@ with refresh_col:
         st.rerun()
 
 try:
-    with st.spinner("Loading dashboard metrics..."):
+    with st.spinner(api_client.wait_text("Loading dashboard metrics...")):
         stats_data = api_client.stats()
 except ApiError as exc:
-    st.error(labels.friendly_ui_error(exc))
+    labels.show_api_error(exc)
     st.stop()
 
 total_invoices = int(stats_data.get("total_invoices") or 0)
@@ -155,6 +155,12 @@ theme.kpi_cards_row(
         ),
     ]
 )
+
+money_protected_val = stats_data.get("money_protected")
+if money_protected_val is not None:
+    with st.container(border=True):
+        st.metric("Money protected", api_client.money(money_protected_val))
+        st.caption("Total value of invoices rejected or still waiting for review.")
 
 # ---------------------------------------------------------------------------
 # 2) Donut Chart (Decisions) + Horizontal Bar Chart (Why invoices were flagged)
@@ -225,10 +231,10 @@ with right_chart_col:
             rejected_count,
         )
         try:
-            with st.spinner("Loading exception summary..."):
+            with st.spinner(api_client.wait_text("Loading exception summary...")):
                 rule_counts, detail_errors = _load_exception_rule_counts(cache_key)
         except ApiError as exc:
-            st.error(labels.friendly_ui_error(exc))
+            labels.show_api_error(exc)
         else:
             if detail_errors:
                 st.warning("Some exception details could not be loaded.")

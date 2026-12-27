@@ -1,0 +1,57 @@
+{
+  "meta": {
+    "prompt_hash": "af5d9080f915bea2c232373cb4adf495d5f1b700e203f647c2c86a5cf94b9495",
+    "model": "gemini-3.5-flash-lite",
+    "ocr_version": "400-rgb-psm4"
+  },
+  "payload": {
+    "invoice_id": "INV-10DC409320A7",
+    "file_name": "invoice_0022.pdf",
+    "vendor_name": "Narmada Precision Fasteners LLP",
+    "vendor_gstin": "29GHQTA8386HTZH",
+    "invoice_number": "NPF/2026/1022",
+    "invoice_date": "2026-10-29",
+    "due_date": "2026-12-13",
+    "po_number": "PO-2026-0022",
+    "line_items": [
+      {
+        "description": "Corrugated Shipping Carton 18x14x12",
+        "quantity": "50",
+        "unit_price": "85.00",
+        "tax_rate": "28.00",
+        "line_total": "4250.00"
+      },
+      {
+        "description": "PVC Copper Cable 2.5 sqmm (100m)",
+        "quantity": "20",
+        "unit_price": "1650.00",
+        "tax_rate": "5.00",
+        "line_total": "33000.00"
+      }
+    ],
+    "subtotal": "37250.00",
+    "tax_amount": "2840.00",
+    "total": "40090.00",
+    "bank_account_last4": "1106",
+    "currency": "INR",
+    "field_confidence": {
+      "invoice_number": 1.0,
+      "vendor_gstin": 1.0,
+      "po_number": 1.0,
+      "total": 1.0
+    },
+    "grounding": {
+      "invoice_number": true,
+      "vendor_gstin": true,
+      "po_number": true,
+      "total": true
+    },
+    "evidence": {
+      "invoice_number": "Invoice No: NPF/2026/1022",
+      "vendor_gstin": "GSTIN: 29GHQTA8386HTZH",
+      "po_number": "PO Number: PO-2026-0022",
+      "total": "INR 40090.00"
+    },
+    "extraction_warnings": []
+  }
+}

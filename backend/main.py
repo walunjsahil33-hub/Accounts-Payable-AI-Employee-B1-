@@ -549,6 +549,7 @@ def get_stats():
     by_status: dict = {}
     total_value = Decimal("0.00")
     flagged_value = Decimal("0.00")
+    money_protected = Decimal("0.00")
 
     for r in rows:
         by_status[r["status"]] = by_status.get(r["status"], 0) + 1
@@ -560,6 +561,10 @@ def get_stats():
             total_value += amount
             if r["decision"] in ("FLAG", "REJECT"):
                 flagged_value += amount
+            if r["decision"] == "REJECT" or (
+                r["decision"] == "FLAG" and r["status"] in ("NEEDS_REVIEW", "REJECTED")
+            ):
+                money_protected += amount
 
     cents = Decimal("0.01")
     return {
@@ -568,7 +573,7 @@ def get_stats():
         "by_status": by_status,
         "total_invoice_value": str(total_value.quantize(cents)),
         "flagged_invoice_value": str(flagged_value.quantize(cents)),
-        "money_protected": None,  # contract: null until a formula is agreed
+        "money_protected": str(money_protected.quantize(cents)),
     }
 
 

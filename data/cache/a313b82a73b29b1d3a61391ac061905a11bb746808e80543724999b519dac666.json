@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "prompt_hash": "af5d9080f915bea2c232373cb4adf495d5f1b700e203f647c2c86a5cf94b9495",
+    "model": "gemini-3.5-flash-lite",
+    "ocr_version": "400-rgb-psm4"
+  },
+  "payload": {
+    "invoice_id": "INV-283564F61885",
+    "file_name": "invoice_0037.pdf",
+    "vendor_name": "Chambal Logistics Supplies",
+    "vendor_gstin": "09IUWRH5030ZLZP",
+    "invoice_number": "CLS/2026/1037",
+    "invoice_date": "2026-11-13",
+    "due_date": "2026-12-13",
+    "po_number": "PO-2026-0037",
+    "line_items": [
+      {
+        "description": "Stainless Steel Valve DN25",
+        "quantity": "40",
+        "unit_price": "750.00",
+        "tax_rate": "12.00",
+        "line_total": "30000.00"
+      }
+    ],
+    "subtotal": "30000.00",
+    "tax_amount": "3600.00",
+    "total": "33600.00",
+    "bank_account_last4": "5386",
+    "currency": "INR",
+    "field_confidence": {
+      "invoice_number": 1.0,
+      "vendor_gstin": 1.0,
+      "po_number": 1.0,
+      "total": 1.0
+    },
+    "grounding": {
+      "invoice_number": true,
+      "vendor_gstin": true,
+      "po_number": true,
+      "total": true
+    },
+    "evidence": {
+      "invoice_number": "Invoice No: CLS/2026/1037",
+      "vendor_gstin": "GSTIN: 09IUWRH5030ZLZP",
+      "po_number": "PO Number: PO-2026-0037",
+      "total": "INR 33600.00"
+    },
+    "extraction_warnings": []
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "prompt_hash": "af5d9080f915bea2c232373cb4adf495d5f1b700e203f647c2c86a5cf94b9495",
+    "model": "gemini-3.5-flash-lite",
+    "ocr_version": "400-rgb-psm4"
+  },
+  "payload": {
+    "invoice_id": "INV-D268C3C1C89A",
+    "file_name": "invoice_0035.pdf",
+    "vendor_name": "Sahyadri Electrical Systems",
+    "vendor_gstin": "27VHYJC3164OOZA",
+    "invoice_number": "SES/2026/1035",
+    "invoice_date": "2026-11-11",
+    "due_date": "2026-12-26",
+    "po_number": null,
+    "line_items": [
+      {
+        "description": "Hydraulic Hose Assembly 1/2 inch",
+        "quantity": "40",
+        "unit_price": "980.00",
+        "tax_rate": "5.00",
+        "line_total": "39200.00"
+      }
+    ],
+    "subtotal": "39200.00",
+    "tax_amount": "1960.00",
+    "total": "41160.00",
+    "bank_account_last4": "7065",
+    "currency": "INR",
+    "field_confidence": {
+      "invoice_number": 1.0,
+      "vendor_gstin": 1.0,
+      "po_number": 0.0,
+      "total": 1.0
+    },
+    "grounding": {
+      "invoice_number": true,
+      "vendor_gstin": true,
+      "po_number": false,
+      "total": true
+    },
+    "evidence": {
+      "invoice_number": "Invoice #: SES/2026/1035",
+      "vendor_gstin": "Supplier GSTIN: 27VHYJC3164OOZA",
+      "po_number": null,
+      "total": "INR 41160.00"
+    },
+    "extraction_warnings": [
+      "PO number is not printed on the invoice."
+    ]
+  }
+}

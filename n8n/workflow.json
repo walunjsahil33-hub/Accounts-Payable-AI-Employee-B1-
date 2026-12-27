@@ -1,0 +1,222 @@
+{
+  "name": "AP AI Employee - Email Invoice Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "has:attachment"
+        },
+        "options": {
+          "downloadAttachments": true,
+          "dataPropertyAttachmentsPrefixName": "attachment_"
+        }
+      },
+      "id": "gmail-trigger-1",
+      "name": "Gmail Trigger (New Email with Attachment)",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        300
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Dedicated Test Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = [];\n\nfor (const item of $input.all()) {\n  const binaries = item.binary || {};\n  let selected = null;\n\n  for (const [key, fileObj] of Object.entries(binaries)) {\n    if (!fileObj) continue;\n    const name = String(fileObj.fileName || '').toLowerCase();\n    const mime = String(fileObj.mimeType || '').toLowerCase();\n    if (mime === 'application/pdf' || name.endsWith('.pdf')) {\n      selected = { key, fileObj };\n      break;\n    }\n  }\n\n  if (!selected) {\n    continue;\n  }\n\n  const fileName = selected.fileObj.fileName || 'invoice.pdf';\n  output.push({\n    json: {\n      email_subject: item.json?.subject || '',\n      from: item.json?.from?.text || '',\n      file_name: fileName\n    },\n    binary: {\n      pdf_file: {\n        ...selected.fileObj,\n        fileName,\n        fileExtension: 'pdf',\n        mimeType: 'application/pdf'\n      }\n    }\n  });\n}\n\nreturn output;"
+      },
+      "id": "prepare-pdf-2",
+      "name": "Prepare PDF Binary (Force application/pdf)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://accounts-payable-ai-employee-b1.onrender.com/invoices/upload",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "pdf_file"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "http-upload-3",
+      "name": "Upload Invoice PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://accounts-payable-ai-employee-b1.onrender.com/invoices/{{ encodeURIComponent($json.invoice_id) }}/process",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "http-process-4",
+      "name": "Process Invoice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "condition-decision-flag",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "FLAG",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-flag-5",
+      "name": "Decision Equals FLAG?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "YOUR_REVIEWER_EMAIL@example.com",
+        "subject": "={{ 'Review needed: Invoice ' + $json.invoice_id }}",
+        "emailType": "text",
+        "message": "={{ 'An incoming invoice was flagged for human review.\\n\\nInvoice ID: ' + $json.invoice_id + '\\nStatus: ' + ($json.status || 'NEEDS_REVIEW') + '\\nRequired Approver: ' + ($json.required_approver || 'AP Executive') + '\\n\\nReasons:\\n- ' + (($json.reasons && $json.reasons.length) ? $json.reasons.join('\\n- ') : 'Flagged by backend checks.') + '\\n\\nReview in the app:\\nhttps://ap-ai-employee.streamlit.app/' }}"
+      },
+      "id": "gmail-notify-6",
+      "name": "Gmail Notify Reviewer",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1420,
+        220
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Dedicated Test Gmail Account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger (New Email with Attachment)": {
+      "main": [
+        [
+          {
+            "node": "Prepare PDF Binary (Force application/pdf)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare PDF Binary (Force application/pdf)": {
+      "main": [
+        [
+          {
+            "node": "Upload Invoice PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Invoice PDF": {
+      "main": [
+        [
+          {
+            "node": "Process Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Invoice": {
+      "main": [
+        [
+          {
+            "node": "Decision Equals FLAG?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision Equals FLAG?": {
+      "main": [
+        [
+          {
+            "node": "Gmail Notify Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
+

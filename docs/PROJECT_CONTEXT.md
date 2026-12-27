@@ -42,7 +42,7 @@ The **Accounts Payable AI Employee** automates the end-to-end AP workflow from i
 2. **Read (AI):** PyMuPDF extracts embedded text; if `< 50` non-whitespace characters, Tesseract OCR reads rendered page images. An LLM (Gemini or Groq) structures the text into JSON, validated with Pydantic and checked for source grounding (`extraction/`).
 3. **Check & Match (Python):** Backend loads vendor, PO, and receipt records from SQLite and executes 10 deterministic rules: confidence, vendor existence, GSTIN format, exact/possible duplicate, PO match, 2% price tolerance, quantity vs. receipt/PO, invoice math, and bank suffix (`backend/`).
 4. **Decide (Python):** Decision engine classifies the invoice as `AUTO_APPROVE`, `FLAG`, or `REJECT`.
-5. **Route & Schedule (Python):** Assigns approver by invoice total slab (unless rejected) and computes recommended payment date (2 days before `due_date`, respecting MSME 45-day rule assumption and never in the past).
+5. **Route & Schedule (Python):** Assigns approver by invoice total slab (unless rejected) and computes recommended payment date (2 days before `due_date`, never in the past; MSME vendors are flagged; the 45-day legal deadline date is not calculated yet).
 6. **Explain & Draft (AI):** For `FLAG` or `REJECT`, AI generates a 2–3 sentence reviewer summary and a polite vendor email draft (with deterministic template fallbacks).
 7. **Judge (Human):** Flagged (`NEEDS_REVIEW`) invoices appear in the Streamlit Review Queue where a human clicks **Approve**, **Reject**, or **Send Email to Vendor (simulated)**.
 8. **Audit:** Every step logs an immutable entry (`system`, `ai`, `human:<name>`) to `audit_log`.
@@ -76,5 +76,5 @@ The **Accounts Payable AI Employee** automates the end-to-end AP workflow from i
    - Rs 50,001 to Rs 2,00,000 → `Finance Manager`
    - Above Rs 2,00,000 → `Finance Head`
    *(Requires stakeholder confirmation for production use.)*
-4. **MSME 45-Day Rule (Requires Finance Confirmation):** Payment scheduling caps MSME vendor `pay_by` at 45 days from `invoice_date` (referencing Income Tax Act Section 43B(h) note in `ContextAP.pdf`). Must be confirmed with a qualified finance professional before claiming legal compliance.
+4. **MSME 45-Day Rule (Requires Finance Confirmation):** MSME vendors are flagged; the 45-day legal deadline date is not calculated yet (referencing Income Tax Act Section 43B(h) note in `ContextAP.pdf`). Must be confirmed with a qualified finance professional before claiming legal compliance.
 5. **Time-Saved Estimates:** Dashboard hours-saved defaults (`7 min` per clean invoice, `45 min` per exception manually vs `5 min` per flagged review) are planning assumptions from `ContextAP.pdf` and must remain visibly labeled and editable in the UI.

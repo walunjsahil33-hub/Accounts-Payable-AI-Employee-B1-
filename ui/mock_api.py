@@ -561,7 +561,7 @@ def review(
     clean_comment = comment.strip() if isinstance(comment, str) and comment.strip() else None
 
     if outcome == "APPROVE":
-        new_status = "PROCESSED"
+        new_status = "PAID_SCHEDULED"
     elif outcome == "REJECT":
         new_status = "REJECTED"
     else:
