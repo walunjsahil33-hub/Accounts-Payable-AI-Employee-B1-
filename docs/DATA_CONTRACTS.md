@@ -253,6 +253,7 @@ Decision precedence:
 3. Otherwise, result is `AUTO_APPROVE`.
 
 The backend must preserve the automated decision even after a human review. Store the human review as a separate record.
+`AUTO_APPROVE` invoices above the AP Executive limit (50,000.00) are set to `NEEDS_REVIEW` until a human approves them; see `API_CONTRACTS.md`.
 
 ## 7. Approval routing assumptions
 
@@ -297,7 +298,7 @@ Review is a separate human action. Do not overwrite the automated rule results o
 {
   "audit_id": 1,
   "invoice_id": "INV-DEMO-0001",
-  "event_type": "invoice_processed",
+  "event_type": "invoice_decision_created",
   "actor": "system",
   "details": {},
   "created_at": "2026-12-01T10:00:00Z"
@@ -305,6 +306,7 @@ Review is a separate human action. Do not overwrite the automated rule results o
 ```
 
 Audit records are append-only and returned in chronological order. `details` must not contain secrets, full bank account numbers, or unnecessary sensitive data.
+Event types emitted by the backend include: `invoice_uploaded`, `invoice_processing_started`, `extraction_failed`, `processing_failed`, `invoice_decision_created`, `approval_routed`, `payment_scheduled`, `summary_generated`, `review_recorded` and `email_sent_simulated`.
 
 ## 11. Ground truth
 
