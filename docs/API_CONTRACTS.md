@@ -230,7 +230,7 @@ Returns dashboard aggregates calculated from persisted records.
   "by_status": {},
   "total_invoice_value": "0.00",
   "flagged_invoice_value": "0.00",
-  "money_protected": null
+  "money_protected": "0.00"
 }
 ```
 
@@ -240,7 +240,7 @@ Definitions:
 - `by_status`: count of invoices by current workflow status.
 - `total_invoice_value`: sum of available extracted invoice totals, counted once per invoice.
 - `flagged_invoice_value`: sum of invoice totals whose latest automated decision is `FLAG` or `REJECT`, counted once per invoice.
-- `money_protected`: `null` until the team defines and validates a defensible calculation. Do not invent a formula or label flagged invoice value as money saved/protected.
+- `money_protected`: decimal string. Sum of invoice totals where the latest automated decision is `REJECT` (exact duplicates), or the decision is `FLAG` and a human then rejected the invoice (`status = REJECTED`). Flagged invoices still in `NEEDS_REVIEW` are not counted. This is the full invoice value that was blocked from payment, not a savings estimate (an overbilled invoice would save only the overbilled part), so the UI should label it "Value of rejected invoices".
 
 The response must reflect actual database contents. The example counts are the expected demo distribution, not hardcoded response values.
 
