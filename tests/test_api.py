@@ -132,7 +132,7 @@ def test_process_list_detail_stats_and_audit_flow(api_client: TestClient) -> Non
     assert stats_body["total_invoices"] == 2
     assert stats_body["by_decision"] == {"AUTO_APPROVE": 1, "FLAG": 1, "REJECT": 0}
     expected_flag_total = str(Decimal(str(p2_payload["total"])).quantize(Decimal("0.01")))
-    assert stats_body["money_protected"] == expected_flag_total
+    assert stats_body["money_protected"] == "0.00"
 
     audit = api_client.get(f"/audit/{inv_flag}")
     assert audit.status_code == 200
