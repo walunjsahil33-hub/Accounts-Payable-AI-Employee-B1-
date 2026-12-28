@@ -562,7 +562,7 @@ def get_stats():
             if r["decision"] in ("FLAG", "REJECT"):
                 flagged_value += amount
             if r["decision"] == "REJECT" or (
-                r["decision"] == "FLAG" and r["status"] in ("NEEDS_REVIEW", "REJECTED")
+                r["decision"] == "FLAG" and r["status"] == "REJECTED"
             ):
                 money_protected += amount
 
